@@ -67,7 +67,9 @@ const mazeWalls = [
   { x: 210, y: 135, width: 24, height: world.floorY - 135, passageGravity: -1 },
   { x: 390, y: world.ceilingY, width: 24, height: 365 - world.ceilingY, passageGravity: 1 },
   { x: 500, y: 135, width: 24, height: world.floorY - 135, passageGravity: -1 },
+  { x: 575, y: world.ceilingY, width: 24, height: 365 - world.ceilingY, passageGravity: 1 },
   { x: 650, y: world.ceilingY, width: 24, height: 365 - world.ceilingY, passageGravity: 1 },
+  { x: 715, y: 135, width: 24, height: world.floorY - 135, passageGravity: -1 },
   { x: 780, y: 135, width: 24, height: world.floorY - 135, passageGravity: -1 },
 ];
 
@@ -381,11 +383,11 @@ function finishGame(won) {
   finished = true;
   keys.clear();
   complete.hidden = false;
-  completionEyebrow.textContent = won ? "Color lock complete" : "Time expired";
-  completionTitle.textContent = won ? "All gates unlocked!" : "Out of time!";
+  completionEyebrow.textContent = won ? "Dual gravity complete" : "Time expired";
+  completionTitle.textContent = won ? "Both routes mastered!" : "Out of time!";
   completionMessage.textContent = won
-    ? `Both color gates are open. You reached the portal with ${Math.ceil(timeRemaining)} seconds remaining.`
-    : "The countdown reached zero. Restart and find a faster route through the challenge.";
+    ? `You mastered both surface routes and opened every color gate with ${Math.ceil(timeRemaining)} seconds remaining.`
+    : "The countdown reached zero. Restart and plan a better route between the floor and ceiling.";
   updateHud();
   objectiveText.textContent = won ? "Portal reached" : "Time expired";
 }
