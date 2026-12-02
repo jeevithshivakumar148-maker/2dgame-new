@@ -3,17 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Multiple Colors</title>
+    <title>Disappearing Platforms</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <main class="game-shell">
-      <canvas id="game" width="960" height="540" aria-label="Phase 7 multiple color platform game"></canvas>
+      <canvas id="game" width="960" height="540" aria-label="Phase 8 disappearing platform game"></canvas>
 
       <section class="hud" aria-label="Game information">
         <div>
-          <span class="eyebrow">Phase 7</span>
-          <h1>Multiple Colors</h1>
+          <span class="eyebrow">Phase 8</span>
+          <h1>Disappearing Platforms</h1>
         </div>
         <div class="hud-status">
           <div class="objective">
@@ -27,13 +27,14 @@
             <span id="matchText">Colors match</span>
           </div>
           <div class="gravity-status" id="orbStatus">Orbs: 0/2</div>
+          <div class="gravity-status" id="platformStatus">Platforms vanish after boarding</div>
         </div>
       </section>
 
       <section id="intro" class="intro-card" role="dialog" aria-modal="true">
-        <span class="eyebrow">Phase 7 · Training Ground</span>
-        <h2>Match all three colors</h2>
-        <p>Cyan, amber, and violet zones each need a matching player color. Collect the matching orb before using gravity control.</p>
+        <span class="eyebrow">Phase 8 · Training Ground</span>
+        <h2>Move before it disappears</h2>
+        <p>Moving platforms vanish a few seconds after you board. Collect the right orb, match the active color, and plan your gravity switches before time runs out.</p>
         <div class="controls">
           <div><kbd>A</kbd><kbd>D</kbd><span>Move</span></div>
           <div><kbd>W</kbd><span>Jump</span></div>
@@ -45,8 +46,8 @@
 
       <section id="complete" class="complete-card" aria-live="polite" hidden>
         <span class="eyebrow">Phase complete</span>
-        <h2>Color mastery!</h2>
-        <p>You matched all three active colors, crossed the moving platforms, and reached the portal.</p>
+        <h2>Route mastered!</h2>
+        <p>You crossed the temporary platforms and reached the portal before they disappeared.</p>
         <button id="restartButton" type="button">Play again</button>
       </section>
     </main>

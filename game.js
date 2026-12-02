@@ -12,6 +12,7 @@ const activeSwatch = document.getElementById("activeSwatch");
 const activeColorText = document.getElementById("activeColorText");
 const matchText = document.getElementById("matchText");
 const orbStatus = document.getElementById("orbStatus");
+const platformStatus = document.getElementById("platformStatus");
 
 const world = {
   width: 960,
@@ -71,6 +72,11 @@ const movingPlatforms = [
     minX: world.gapStart,
     maxX: 650,
     period: 8,
+    temporary: true,
+    duration: 3.4,
+    timeLeft: 3.4,
+    activated: false,
+    disappeared: false,
   },
   {
     id: "lift",
@@ -84,6 +90,11 @@ const movingPlatforms = [
     minY: 250,
     maxY: 380,
     period: 4.5,
+    temporary: true,
+    duration: 3.4,
+    timeLeft: 3.4,
+    activated: false,
+    disappeared: false,
   },
 ];
 
@@ -132,6 +143,9 @@ function resetMovingPlatforms() {
   for (const platform of movingPlatforms) {
     platform.x = platform.previousX = platform.axis === "horizontal" ? platform.minX : platform.x;
     platform.y = platform.previousY = platform.axis === "vertical" ? platform.maxY : platform.y;
+    platform.timeLeft = platform.duration;
+    platform.activated = false;
+    platform.disappeared = false;
   }
 }
 
@@ -183,6 +197,7 @@ function jump() {
 function updateHud() {
   const matches = player.color === activeColor;
   const collectedOrbs = orbs.filter((orb) => orb.collected).length;
+  const activePlatform = movingPlatforms.find((platform) => platform.id === player.platformId);
   playerSwatch.className = `color-swatch ${player.color}`;
   playerColorText.textContent = colorPalette[player.color].label;
   activeSwatch.className = `color-swatch ${activeColor}`;
@@ -191,6 +206,9 @@ function updateHud() {
   matchText.classList.toggle("mismatch", !matches);
   gravityStatus.textContent = `Gravity: ${player.gravity < 0 ? "Ceiling" : "Floor"} (G)`;
   orbStatus.textContent = `Orbs: ${collectedOrbs}/${orbSpawns.length}`;
+  platformStatus.textContent = activePlatform?.temporary && activePlatform.activated
+    ? `${activePlatform.id === "bridge" ? "Bridge" : "Lift"} vanishes in ${activePlatform.timeLeft.toFixed(1)}s`
+    : "Platforms vanish after boarding";
 
   if (!matches) {
     if (activeColor === "cyan" && !hasVisitedCeiling) {
@@ -238,8 +256,22 @@ function switchGravity() {
 function updateMovingPlatforms(dt) {
   levelTime += dt;
   for (const platform of movingPlatforms) {
+    if (platform.disappeared) continue;
     platform.previousX = platform.x;
     platform.previousY = platform.y;
+    if (platform.activated) {
+      platform.timeLeft -= dt;
+      if (platform.timeLeft <= 0) {
+        platform.timeLeft = 0;
+        platform.disappeared = true;
+        if (player.platformId === platform.id) {
+          player.platformId = null;
+          player.grounded = false;
+        }
+        continue;
+      }
+    }
+
     const progress = (1 - Math.cos((2 * Math.PI * levelTime) / platform.period)) / 2;
     if (platform.axis === "horizontal") {
       platform.x = platform.minX + (platform.maxX - platform.minX) * progress;
@@ -247,6 +279,12 @@ function updateMovingPlatforms(dt) {
       platform.y = platform.minY + (platform.maxY - platform.minY) * (1 - progress);
     }
   }
+}
+
+function activatePlatform(platform) {
+  if (!platform.temporary || platform.activated) return;
+  platform.activated = true;
+  platform.timeLeft = platform.duration;
 }
 
 function resolveSurfaces(previousY, supportedPlatformId, playerCenterX) {
@@ -268,6 +306,7 @@ function resolveSurfaces(previousY, supportedPlatformId, playerCenterX) {
     }
 
     for (const platform of movingPlatforms) {
+      if (platform.disappeared) continue;
       const overlapsX = player.x + player.width > platform.x && player.x < platform.x + platform.width;
       const wasRiding = supportedPlatformId === platform.id;
       const crossedTop = previousBottom <= platform.previousY && playerBottom >= platform.y;
@@ -277,6 +316,7 @@ function resolveSurfaces(previousY, supportedPlatformId, playerCenterX) {
       player.vy = 0;
       player.grounded = true;
       player.platformId = platform.id;
+      activatePlatform(platform);
       return;
     }
   } else if (player.gravity < 0 && player.vy <= 0) {
@@ -292,6 +332,7 @@ function resolveSurfaces(previousY, supportedPlatformId, playerCenterX) {
     }
 
     for (const platform of movingPlatforms) {
+      if (platform.disappeared) continue;
       const overlapsX = player.x + player.width > platform.x && player.x < platform.x + platform.width;
       const wasRiding = supportedPlatformId === platform.id;
       const crossedUnderside =
@@ -303,6 +344,7 @@ function resolveSurfaces(previousY, supportedPlatformId, playerCenterX) {
       player.vy = 0;
       player.grounded = true;
       player.platformId = platform.id;
+      activatePlatform(platform);
       hasVisitedCeiling = true;
       return;
     }
@@ -447,7 +489,7 @@ function drawBackground(time) {
 
   drawPit(world.gapStart, world.gapEnd);
   drawPit(world.exitGapStart, world.exitLedgeStart);
-  drawMovingPlatforms();
+  drawMovingPlatforms(time);
   drawPortal(time);
   drawOrbs(time);
   drawPlayer(time);
@@ -520,9 +562,14 @@ function drawPit(start, end) {
   ctx.setLineDash([]);
 }
 
-function drawMovingPlatforms() {
+function drawMovingPlatforms(time) {
   for (const platform of movingPlatforms) {
+    if (platform.disappeared) continue;
     const color = platform.id === "bridge" ? "#75d9c5" : "#f0b968";
+    const timeRatio = platform.activated ? platform.timeLeft / platform.duration : 1;
+    const warningFlash = platform.activated && platform.timeLeft < 1
+      ? 0.6 + Math.sin(time * 0.035) * 0.4
+      : 1;
     ctx.save();
     ctx.strokeStyle = "rgba(186, 212, 229, 0.18)";
     ctx.lineWidth = 2;
@@ -538,6 +585,7 @@ function drawMovingPlatforms() {
     }
     ctx.stroke();
     ctx.setLineDash([]);
+    ctx.globalAlpha = Math.max(0.25, timeRatio) * warningFlash;
     ctx.shadowColor = color;
     ctx.shadowBlur = 14;
     ctx.fillStyle = "#18364a";
