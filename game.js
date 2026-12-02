@@ -192,6 +192,27 @@ const lasers = [
   { x: 350, y: 365, width: 8, height: 65, period: 4.4, activeDuration: 2.8, phase: 1.1 },
 ];
 
+const colorGates = [
+  {
+    x: 320,
+    y: world.ceilingY,
+    width: 14,
+    height: world.height - world.ceilingY,
+    color: "amber",
+    keyCollected: false,
+    unlocked: false,
+  },
+  {
+    x: 760,
+    y: world.ceilingY,
+    width: 14,
+    height: world.height - world.ceilingY,
+    color: "violet",
+    keyCollected: false,
+    unlocked: false,
+  },
+];
+
 const portal = {
   x: 846,
   y: 318,
@@ -236,6 +257,10 @@ function resetPlayer(resetTimer = true) {
   activeColor = getActiveColor();
   hasVisitedCeiling = false;
   hasReturnedToFloor = false;
+  for (const gate of colorGates) {
+    gate.keyCollected = false;
+    gate.unlocked = false;
+  }
   updateHud();
 }
 
@@ -308,6 +333,7 @@ function updateHud() {
   const activePlatform = movingPlatforms.find((platform) => platform.id === player.platformId);
   const playerCenterX = player.x + player.width / 2;
   const nextWall = mazeWalls.find((wall) => wall.x + wall.width > playerCenterX);
+  const nextGate = colorGates.find((gate) => !gate.unlocked && gate.x + gate.width > playerCenterX);
   playerSwatch.className = `color-swatch ${player.color}`;
   playerColorText.textContent = colorPalette[player.color].label;
   activeSwatch.className = `color-swatch ${activeColor}`;
@@ -328,7 +354,16 @@ function updateHud() {
   colorShiftStatus.textContent = `Color shifts in: ${shiftTimeRemaining.toFixed(1)}s`;
   colorShiftStatus.classList.toggle("urgent", shiftTimeRemaining <= 2);
 
-  if (!matches) {
+  if (nextGate && nextGate.x - playerCenterX < 140) {
+    const gateColor = colorPalette[nextGate.color].label;
+    if (!nextGate.keyCollected) {
+      objectiveText.textContent = `Collect the ${gateColor} orb to unlock the gate`;
+    } else if (player.color !== nextGate.color) {
+      objectiveText.textContent = `Match ${gateColor} to unlock the gate`;
+    } else {
+      objectiveText.textContent = `${gateColor} gate open — move through`;
+    }
+  } else if (!matches) {
     objectiveText.textContent = `Match the ${colorPalette[activeColor].label} color before switching gravity`;
   } else if (nextWall) {
     const passage = nextWall.passageGravity < 0 ? "ceiling" : "floor";
@@ -346,10 +381,10 @@ function finishGame(won) {
   finished = true;
   keys.clear();
   complete.hidden = false;
-  completionEyebrow.textContent = won ? "Time trial complete" : "Time expired";
-  completionTitle.textContent = won ? "Ultimate challenge complete!" : "Out of time!";
+  completionEyebrow.textContent = won ? "Color lock complete" : "Time expired";
+  completionTitle.textContent = won ? "All gates unlocked!" : "Out of time!";
   completionMessage.textContent = won
-    ? `You crossed the lasers, shifting colors, and fading platforms with ${Math.ceil(timeRemaining)} seconds remaining.`
+    ? `Both color gates are open. You reached the portal with ${Math.ceil(timeRemaining)} seconds remaining.`
     : "The countdown reached zero. Restart and find a faster route through the challenge.";
   updateHud();
   objectiveText.textContent = won ? "Portal reached" : "Time expired";
@@ -619,24 +654,20 @@ function resolveSurfaces(previousY, supportedPlatformId, playerCenterX) {
 }
 
 function resolveMazeWalls(previousX) {
-  for (const wall of mazeWalls) {
-    const overlaps =
-      player.x + player.width > wall.x &&
-      player.x < wall.x + wall.width &&
-      player.y + player.height > wall.y &&
-      player.y < wall.y + wall.height;
-    if (!overlaps) continue;
-
-    if (previousX + player.width <= wall.x) {
-      player.x = wall.x - player.width;
-    } else if (previousX >= wall.x + wall.width) {
-      player.x = wall.x + wall.width;
-    } else if (previousX + player.width / 2 < wall.x + wall.width / 2) {
-      player.x = wall.x - player.width;
-    } else {
-      player.x = wall.x + wall.width;
+  for (const barrier of [...mazeWalls, ...colorGates.filter((gate) => !gate.unlocked)]) {
+    const overlaps = overlapsRect(player, barrier);
+    if (overlaps) {
+      if (previousX + player.width <= barrier.x) {
+        player.x = barrier.x - player.width;
+      } else if (previousX >= barrier.x + barrier.width) {
+        player.x = barrier.x + barrier.width;
+      } else if (previousX + player.width / 2 < barrier.x + barrier.width / 2) {
+        player.x = barrier.x - player.width;
+      } else {
+        player.x = barrier.x + barrier.width;
+      }
+      player.vx = 0;
     }
-    player.vx = 0;
   }
 }
 
@@ -652,7 +683,24 @@ function collectOrbs() {
 
     orb.collected = true;
     player.color = orb.color;
+    for (const gate of colorGates) {
+      if (gate.color === orb.color) gate.keyCollected = true;
+    }
     updateHud();
+  }
+}
+
+function updateColorGates() {
+  for (const gate of colorGates) {
+    if (
+      !gate.unlocked &&
+      gate.keyCollected &&
+      player.color === gate.color &&
+      overlapsRect(player, gate)
+    ) {
+      gate.unlocked = true;
+      updateHud();
+    }
   }
 }
 
@@ -706,6 +754,7 @@ function update(dt) {
   player.y += player.vy * dt;
 
   player.x = Math.max(24, Math.min(world.width - player.width - 24, player.x));
+  updateColorGates();
   resolveMazeWalls(previousX);
 
   updateActiveColor();
@@ -727,6 +776,7 @@ function update(dt) {
   collectOrbs();
   const playerBottom = player.y + player.height;
   if (
+    colorGates.every((gate) => gate.unlocked) &&
     hasVisitedCeiling &&
     hasReturnedToFloor &&
     player.gravity > 0 &&
@@ -797,6 +847,7 @@ function drawBackground(time) {
   }
 
   drawMazeWalls();
+  drawColorGates();
   drawMazePlatforms();
   drawRotatingPlatforms();
   drawMovingPlatforms(time);
@@ -825,6 +876,51 @@ function drawMazeWalls() {
     for (let y = wall.y + 14; y < wall.y + wall.height; y += 24) {
       ctx.fillRect(wall.x + 7, y, wall.width - 11, 2);
     }
+  }
+}
+
+function drawColorGates() {
+  for (const gate of colorGates) {
+    const color = colorPalette[gate.color].hex;
+    const centerY = gate.y + gate.height / 2;
+    ctx.save();
+
+    if (gate.unlocked) {
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = color;
+      ctx.fillRect(gate.x, gate.y, gate.width, 22);
+      ctx.fillRect(gate.x, gate.y + gate.height - 22, gate.width, 22);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#b9f1e4";
+      ctx.font = "700 9px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText("OPEN", gate.x + gate.width / 2, centerY);
+    } else {
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = color;
+      ctx.fillRect(gate.x, gate.y, gate.width, gate.height);
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([12, 9]);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(gate.x + 1, gate.y, gate.width - 2, gate.height);
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#132b42";
+      roundedRect(gate.x - 35, centerY - 18, 84, 36, 7);
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      roundedRect(gate.x - 35, centerY - 18, 84, 36, 7);
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.font = "700 9px system-ui";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${colorPalette[gate.color].label.toUpperCase()} LOCK`, gate.x + 7, centerY);
+    }
+
+    ctx.restore();
   }
 }
 
