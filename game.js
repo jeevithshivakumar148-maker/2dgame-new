@@ -146,6 +146,47 @@ const movingPlatforms = [
   },
 ];
 
+const movingHazards = [
+  {
+    x: 258,
+    y: 88,
+    width: 22,
+    height: 24,
+    axis: "horizontal",
+    min: 252,
+    max: 322,
+    period: 2.8,
+    phase: 0,
+  },
+  {
+    x: 420,
+    y: 386,
+    width: 24,
+    height: 24,
+    axis: "horizontal",
+    min: 420,
+    max: 465,
+    period: 3.4,
+    phase: Math.PI,
+  },
+  {
+    x: 608,
+    y: 175,
+    width: 24,
+    height: 24,
+    axis: "vertical",
+    min: 175,
+    max: 330,
+    period: 4.2,
+    phase: Math.PI / 2,
+  },
+];
+
+const dangerZones = [
+  { x: 552, y: 410, width: 50, height: 20, period: 3.4, activeDuration: 2.2, phase: 0 },
+  { x: 710, y: 68, width: 44, height: 20, period: 4.2, activeDuration: 2.7, phase: 1.4 },
+];
+
 const portal = {
   x: 846,
   y: 318,
@@ -205,6 +246,7 @@ function resetMovingPlatforms() {
   for (const platform of rotatingPlatforms) {
     platform.angle = platform.previousAngle = platform.amplitude * Math.sin(platform.phase);
   }
+  updateMovingHazards();
 }
 
 resetPlayer();
@@ -362,6 +404,35 @@ function updateMovingPlatforms(dt) {
       platform.y = platform.minY + (platform.maxY - platform.minY) * (1 - progress);
     }
   }
+}
+
+function updateMovingHazards() {
+  for (const hazard of movingHazards) {
+    const progress = (1 - Math.cos((2 * Math.PI * levelTime) / hazard.period + hazard.phase)) / 2;
+    if (hazard.axis === "horizontal") {
+      hazard.x = hazard.min + (hazard.max - hazard.min) * progress;
+    } else {
+      hazard.y = hazard.min + (hazard.max - hazard.min) * progress;
+    }
+  }
+}
+
+function isDangerZoneActive(zone) {
+  return ((levelTime + zone.phase) % zone.period) < zone.activeDuration;
+}
+
+function overlapsRect(first, second) {
+  return (
+    first.x < second.x + second.width &&
+    first.x + first.width > second.x &&
+    first.y < second.y + second.height &&
+    first.y + first.height > second.y
+  );
+}
+
+function collidesWithHazard() {
+  if (movingHazards.some((hazard) => overlapsRect(player, hazard))) return true;
+  return dangerZones.some((zone) => isDangerZoneActive(zone) && overlapsRect(player, zone));
 }
 
 function updateRotatingPlatforms() {
@@ -592,6 +663,7 @@ function update(dt) {
 
   const carriedPlatformId = player.platformId;
   updateMovingPlatforms(dt);
+  updateMovingHazards();
   updateRotatingPlatforms();
   if (carriedPlatformId) {
     const platform = movingPlatforms.find((item) => item.id === carriedPlatformId);
@@ -636,6 +708,11 @@ function update(dt) {
   player.platformId = null;
   player.platformOffset = null;
   resolveSurfaces(previousY, supportedPlatformId, playerCenterX);
+
+  if (collidesWithHazard()) {
+    resetPlayer(false);
+    return;
+  }
 
   if (player.y < -player.height || player.y > world.height + player.height) {
     resetPlayer(false);
@@ -717,6 +794,8 @@ function drawBackground(time) {
   drawMazePlatforms();
   drawRotatingPlatforms();
   drawMovingPlatforms(time);
+  drawDangerZones(time);
+  drawMovingHazards(time);
   drawPortal(time);
   drawOrbs(time);
   drawPlayer(time);
@@ -868,6 +947,54 @@ function drawMovingPlatforms(time) {
     ctx.fillStyle = color;
     ctx.globalAlpha = 0.72;
     ctx.fillRect(platform.x + 10, platform.y + 5, platform.width - 20, 2);
+    ctx.restore();
+  }
+}
+
+function drawDangerZones(time) {
+  for (const zone of dangerZones) {
+    const active = isDangerZoneActive(zone);
+    const pulse = active ? 0.78 + Math.sin(time * 0.014) * 0.12 : 1;
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    ctx.fillStyle = active ? "rgba(255, 75, 91, 0.32)" : "rgba(117, 217, 197, 0.12)";
+    ctx.fillRect(zone.x, zone.y, zone.width, zone.height);
+    ctx.strokeStyle = active ? "#ff5364" : "#75d9c5";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(zone.x, zone.y, zone.width, zone.height);
+    ctx.font = "700 8px system-ui";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = active ? "#ffe1e4" : "#b9f1e4";
+    ctx.fillText(active ? "DANGER" : "SAFE", zone.x + zone.width / 2, zone.y + zone.height / 2);
+    ctx.restore();
+  }
+}
+
+function drawMovingHazards(time) {
+  for (const hazard of movingHazards) {
+    ctx.save();
+    ctx.translate(hazard.x + hazard.width / 2, hazard.y + hazard.height / 2);
+    ctx.rotate(Math.sin(time * 0.004 + hazard.phase) * 0.22);
+    ctx.shadowColor = "#ff5364";
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = "#ff5364";
+    ctx.beginPath();
+    ctx.moveTo(0, -hazard.height / 2);
+    ctx.lineTo(hazard.width * 0.22, -hazard.height * 0.2);
+    ctx.lineTo(hazard.width / 2, 0);
+    ctx.lineTo(hazard.width * 0.22, hazard.height * 0.2);
+    ctx.lineTo(0, hazard.height / 2);
+    ctx.lineTo(-hazard.width * 0.22, hazard.height * 0.2);
+    ctx.lineTo(-hazard.width / 2, 0);
+    ctx.lineTo(-hazard.width * 0.22, -hazard.height * 0.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#fff1f2";
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 }
