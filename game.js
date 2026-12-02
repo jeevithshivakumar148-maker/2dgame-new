@@ -20,7 +20,7 @@ const timerStatus = document.getElementById("timerStatus");
 const rotationStatus = document.getElementById("rotationStatus");
 const colorShiftStatus = document.getElementById("colorShiftStatus");
 
-const levelDuration = 60;
+const levelDuration = 45;
 const colorShiftInterval = 8;
 const activeColorOrder = ["cyan", "amber", "violet"];
 
@@ -383,11 +383,11 @@ function finishGame(won) {
   finished = true;
   keys.clear();
   complete.hidden = false;
-  completionEyebrow.textContent = won ? "Dual gravity complete" : "Time expired";
-  completionTitle.textContent = won ? "Both routes mastered!" : "Out of time!";
+  completionEyebrow.textContent = won ? "Speed run complete" : "Time expired";
+  completionTitle.textContent = won ? "Course cleared!" : "Out of time!";
   completionMessage.textContent = won
-    ? `You mastered both surface routes and opened every color gate with ${Math.ceil(timeRemaining)} seconds remaining.`
-    : "The countdown reached zero. Restart and plan a better route between the floor and ceiling.";
+    ? `You cleared the course with ${Math.ceil(timeRemaining)} seconds remaining.`
+    : "The 45-second clock ran out. Restart and find a faster route.";
   updateHud();
   objectiveText.textContent = won ? "Portal reached" : "Time expired";
 }

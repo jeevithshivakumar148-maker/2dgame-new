@@ -3,17 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Dual Gravity</title>
+    <title>Speed Run</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <main class="game-shell">
-      <canvas id="game" width="960" height="540" aria-label="Phase 17 dual gravity platform game"></canvas>
+      <canvas id="game" width="960" height="540" aria-label="Phase 18 speed run platform game"></canvas>
 
       <section class="hud" aria-label="Game information">
         <div>
-          <span class="eyebrow">Phase 17</span>
-          <h1>Dual Gravity</h1>
+          <span class="eyebrow">Phase 18</span>
+          <h1>Speed Run</h1>
         </div>
         <div class="hud-status">
           <div class="objective">
@@ -28,16 +28,16 @@
           </div>
           <div class="gravity-status" id="orbStatus">Orbs: 0/2</div>
           <div class="gravity-status" id="platformStatus">Platforms vanish after boarding</div>
-          <div class="gravity-status" id="timerStatus">Time: 60s</div>
+          <div class="gravity-status" id="timerStatus">Time: 45s</div>
           <div class="gravity-status" id="rotationStatus">Rotors: 0° / 0°</div>
           <div class="gravity-status" id="colorShiftStatus">Color shifts in: 8.0s</div>
         </div>
       </section>
 
       <section id="intro" class="intro-card" role="dialog" aria-modal="true">
-        <span class="eyebrow">Phase 17 · Training Ground</span>
-        <h2>Plan both surface routes</h2>
-        <p>Navigate the alternating floor and ceiling passages, including two new route barriers. Gravity only switches when your color matches the active color. Collect the amber and violet orbs to open their gates while timing moving platforms, lasers, and hazards.</p>
+        <span class="eyebrow">Phase 18 · Time Trial</span>
+        <h2>Beat the clock</h2>
+        <p>Clear the full dual-gravity course in 45 seconds. Open both color gates, cross the moving and disappearing platforms, and avoid the lasers and hazards. The active color keeps shifting, so plan every gravity switch.</p>
         <div class="controls">
           <div><kbd>A</kbd><kbd>D</kbd><span>Move</span></div>
           <div><kbd>W</kbd><span>Jump</span></div>
@@ -49,9 +49,9 @@
       </section>
 
       <section id="complete" class="complete-card" aria-live="polite" hidden>
-        <span class="eyebrow">Dual gravity complete</span>
-        <h2>Both routes mastered!</h2>
-        <p>You mastered both surface routes and opened every color gate before time ran out.</p>
+        <span class="eyebrow">Speed run complete</span>
+        <h2>Course cleared!</h2>
+        <p>You cleared the course before the timer expired.</p>
         <button id="restartButton" type="button">Play again</button>
       </section>
     </main>
