@@ -28,6 +28,12 @@ const world = {
   secondColorChangeX: 560,
 };
 
+const colorPalette = {
+  cyan: { label: "Cyan", hex: "#75d9c5" },
+  amber: { label: "Amber", hex: "#f0b968" },
+  violet: { label: "Violet", hex: "#b89cff" },
+};
+
 const player = {
   x: 110,
   y: 0,
@@ -90,7 +96,7 @@ const portal = {
 
 const orbSpawns = [
   { x: 340, y: world.floorY - player.height / 2, radius: 14, color: "amber" },
-  { x: 610, y: world.bridgeY + movingPlatforms[0].height + player.height / 2, radius: 14, color: "cyan" },
+  { x: 610, y: world.bridgeY + movingPlatforms[0].height + player.height / 2, radius: 14, color: "violet" },
 ];
 
 const keys = new Set();
@@ -178,21 +184,19 @@ function updateHud() {
   const matches = player.color === activeColor;
   const collectedOrbs = orbs.filter((orb) => orb.collected).length;
   playerSwatch.className = `color-swatch ${player.color}`;
-  playerColorText.textContent = player.color === "cyan" ? "Cyan" : "Amber";
+  playerColorText.textContent = colorPalette[player.color].label;
   activeSwatch.className = `color-swatch ${activeColor}`;
-  activeColorText.textContent = activeColor === "cyan" ? "Cyan" : "Amber";
+  activeColorText.textContent = colorPalette[activeColor].label;
   matchText.textContent = matches ? "Colors match" : "Colors don't match";
   matchText.classList.toggle("mismatch", !matches);
   gravityStatus.textContent = `Gravity: ${player.gravity < 0 ? "Ceiling" : "Floor"} (G)`;
   orbStatus.textContent = `Orbs: ${collectedOrbs}/${orbSpawns.length}`;
 
   if (!matches) {
-    if (hasVisitedCeiling) {
-      objectiveText.textContent = `Collect the ${activeColor} orb to match`;
-    } else if (activeColor === "amber") {
-      objectiveText.textContent = "Collect the Amber orb to match";
-    } else {
+    if (activeColor === "cyan" && !hasVisitedCeiling) {
       objectiveText.textContent = "Continue into the Amber zone";
+    } else {
+      objectiveText.textContent = `Collect the ${colorPalette[activeColor].label} orb to match`;
     }
   } else if (hasReturnedToFloor && player.x + player.width / 2 >= world.exitLedgeStart) {
     objectiveText.textContent = "Reach the portal";
@@ -210,8 +214,9 @@ function updateHud() {
 }
 
 function getActiveColor(x) {
-  if (x < world.firstColorChangeX || x >= world.secondColorChangeX) return "cyan";
-  return "amber";
+  if (x < world.firstColorChangeX) return "cyan";
+  if (x < world.secondColorChangeX) return "amber";
+  return "violet";
 }
 
 function updateActiveColor() {
@@ -452,7 +457,7 @@ function drawOrbs(time) {
   for (const orb of orbs) {
     if (orb.collected) continue;
 
-    const color = orb.color === "cyan" ? "#75d9c5" : "#f0b968";
+    const color = colorPalette[orb.color].hex;
     const pulse = 2 + Math.sin(time * 0.006 + orb.x) * 2;
     ctx.save();
     ctx.shadowColor = color;
@@ -474,7 +479,7 @@ function drawColorZones() {
   const zones = [
     { start: 0, end: world.firstColorChangeX, color: "rgba(117, 217, 197, 0.035)" },
     { start: world.firstColorChangeX, end: world.secondColorChangeX, color: "rgba(240, 185, 104, 0.055)" },
-    { start: world.secondColorChangeX, end: world.width, color: "rgba(117, 217, 197, 0.035)" },
+    { start: world.secondColorChangeX, end: world.width, color: "rgba(184, 156, 255, 0.055)" },
   ];
 
   for (const zone of zones) {
@@ -490,7 +495,7 @@ function drawColorZones() {
   ctx.moveTo(world.firstColorChangeX, world.ceilingY + 10);
   ctx.lineTo(world.firstColorChangeX, world.floorY - 8);
   ctx.stroke();
-  ctx.strokeStyle = "rgba(117, 217, 197, 0.42)";
+  ctx.strokeStyle = "rgba(184, 156, 255, 0.48)";
   ctx.beginPath();
   ctx.moveTo(world.secondColorChangeX, world.ceilingY + 10);
   ctx.lineTo(world.secondColorChangeX, world.floorY - 8);
@@ -620,7 +625,7 @@ function drawPlayer(time) {
   ctx.arc(20, 12, 7, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = player.color === "cyan" ? "#75d9c5" : "#f0b968";
+  ctx.fillStyle = colorPalette[player.color].hex;
   ctx.beginPath();
   ctx.arc(23, 11, 3.5, 0, Math.PI * 2);
   ctx.fill();
@@ -628,7 +633,7 @@ function drawPlayer(time) {
   ctx.fillStyle = "#b4d0dc";
   roundedRect(8, 24, 22, 19, 8);
   ctx.fill();
-  ctx.fillStyle = player.color === "cyan" ? "#75d9c5" : "#f0b968";
+  ctx.fillStyle = colorPalette[player.color].hex;
   roundedRect(16, 29, 6, 6, 2);
   ctx.fill();
 

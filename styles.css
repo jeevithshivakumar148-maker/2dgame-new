@@ -138,6 +138,11 @@ p {
   box-shadow: 0 0 9px #f0b968;
 }
 
+.color-swatch.violet {
+  background: #b89cff;
+  box-shadow: 0 0 9px #b89cff;
+}
+
 #matchText {
   color: #8fe2cd;
 }
