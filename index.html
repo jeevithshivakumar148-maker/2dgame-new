@@ -3,17 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Hazard Zone</title>
+    <title>Ultimate Challenge</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <main class="game-shell">
-      <canvas id="game" width="960" height="540" aria-label="Phase 14 hazard zone platform game"></canvas>
+      <canvas id="game" width="960" height="540" aria-label="Phase 15 ultimate challenge platform game"></canvas>
 
       <section class="hud" aria-label="Game information">
         <div>
-          <span class="eyebrow">Phase 14</span>
-          <h1>Hazard Zone</h1>
+          <span class="eyebrow">Phase 15</span>
+          <h1>Ultimate Challenge</h1>
         </div>
         <div class="hud-status">
           <div class="objective">
@@ -35,9 +35,9 @@
       </section>
 
       <section id="intro" class="intro-card" role="dialog" aria-modal="true">
-        <span class="eyebrow">Phase 14 · Training Ground</span>
-        <h2>Cross the hazard zone</h2>
-        <p>Time your route past moving sentries and cross pulsing danger zones only when they are safe. Jump or switch gravity to avoid hazards, match the active color before each gravity change, and reach the portal within 60 seconds.</p>
+        <span class="eyebrow">Phase 15 · Final Trial</span>
+        <h2>Master every mechanic</h2>
+        <p>Cross moving and fading platforms, dodge sentries and timed lasers, and avoid pulsing danger zones. Match the shifting active color before switching gravity, then reach the portal before the 60-second timer expires.</p>
         <div class="controls">
           <div><kbd>A</kbd><kbd>D</kbd><span>Move</span></div>
           <div><kbd>W</kbd><span>Jump</span></div>
@@ -49,9 +49,9 @@
       </section>
 
       <section id="complete" class="complete-card" aria-live="polite" hidden>
-        <span class="eyebrow">Time trial complete</span>
-        <h2>Hazard route cleared!</h2>
-        <p>You crossed the danger zones and reached the portal before time ran out.</p>
+        <span class="eyebrow">Final trial complete</span>
+        <h2>Ultimate challenge complete!</h2>
+        <p>You mastered the colors, platforms, lasers, and gravity route before time ran out.</p>
         <button id="restartButton" type="button">Play again</button>
       </section>
     </main>

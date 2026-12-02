@@ -187,6 +187,11 @@ const dangerZones = [
   { x: 710, y: 68, width: 44, height: 20, period: 4.2, activeDuration: 2.7, phase: 1.4 },
 ];
 
+const lasers = [
+  { x: 234, y: 112, width: 150, height: 8, period: 3.8, activeDuration: 2.5, phase: 0.5 },
+  { x: 350, y: 365, width: 8, height: 65, period: 4.4, activeDuration: 2.8, phase: 1.1 },
+];
+
 const portal = {
   x: 846,
   y: 318,
@@ -324,7 +329,7 @@ function updateHud() {
   colorShiftStatus.classList.toggle("urgent", shiftTimeRemaining <= 2);
 
   if (!matches) {
-    objectiveText.textContent = `Collect the ${colorPalette[activeColor].label} orb to switch gravity`;
+    objectiveText.textContent = `Match the ${colorPalette[activeColor].label} color before switching gravity`;
   } else if (nextWall) {
     const passage = nextWall.passageGravity < 0 ? "ceiling" : "floor";
     objectiveText.textContent = player.gravity === nextWall.passageGravity
@@ -342,10 +347,10 @@ function finishGame(won) {
   keys.clear();
   complete.hidden = false;
   completionEyebrow.textContent = won ? "Time trial complete" : "Time expired";
-  completionTitle.textContent = won ? "Gravity route solved!" : "Out of time!";
+  completionTitle.textContent = won ? "Ultimate challenge complete!" : "Out of time!";
   completionMessage.textContent = won
-    ? `You solved the platform route and reached the portal with ${Math.ceil(timeRemaining)} seconds remaining.`
-    : "The countdown reached zero. Restart and find a faster route through the puzzle.";
+    ? `You crossed the lasers, shifting colors, and fading platforms with ${Math.ceil(timeRemaining)} seconds remaining.`
+    : "The countdown reached zero. Restart and find a faster route through the challenge.";
   updateHud();
   objectiveText.textContent = won ? "Portal reached" : "Time expired";
 }
@@ -417,8 +422,8 @@ function updateMovingHazards() {
   }
 }
 
-function isDangerZoneActive(zone) {
-  return ((levelTime + zone.phase) % zone.period) < zone.activeDuration;
+function isPulsingHazardActive(hazard) {
+  return ((levelTime + hazard.phase) % hazard.period) < hazard.activeDuration;
 }
 
 function overlapsRect(first, second) {
@@ -432,7 +437,8 @@ function overlapsRect(first, second) {
 
 function collidesWithHazard() {
   if (movingHazards.some((hazard) => overlapsRect(player, hazard))) return true;
-  return dangerZones.some((zone) => isDangerZoneActive(zone) && overlapsRect(player, zone));
+  if (dangerZones.some((zone) => isPulsingHazardActive(zone) && overlapsRect(player, zone))) return true;
+  return lasers.some((laser) => isPulsingHazardActive(laser) && overlapsRect(player, laser));
 }
 
 function updateRotatingPlatforms() {
@@ -795,6 +801,7 @@ function drawBackground(time) {
   drawRotatingPlatforms();
   drawMovingPlatforms(time);
   drawDangerZones(time);
+  drawLasers(time);
   drawMovingHazards(time);
   drawPortal(time);
   drawOrbs(time);
@@ -953,7 +960,7 @@ function drawMovingPlatforms(time) {
 
 function drawDangerZones(time) {
   for (const zone of dangerZones) {
-    const active = isDangerZoneActive(zone);
+    const active = isPulsingHazardActive(zone);
     const pulse = active ? 0.78 + Math.sin(time * 0.014) * 0.12 : 1;
     ctx.save();
     ctx.globalAlpha = pulse;
@@ -967,6 +974,43 @@ function drawDangerZones(time) {
     ctx.textBaseline = "middle";
     ctx.fillStyle = active ? "#ffe1e4" : "#b9f1e4";
     ctx.fillText(active ? "DANGER" : "SAFE", zone.x + zone.width / 2, zone.y + zone.height / 2);
+    ctx.restore();
+  }
+}
+
+function drawLasers(time) {
+  for (const laser of lasers) {
+    const active = isPulsingHazardActive(laser);
+    const horizontal = laser.width >= laser.height;
+    const startX = horizontal ? laser.x : laser.x + laser.width / 2;
+    const startY = horizontal ? laser.y + laser.height / 2 : laser.y;
+    const endX = horizontal ? laser.x + laser.width : startX;
+    const endY = horizontal ? startY : laser.y + laser.height;
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = active ? "#ff304f" : "rgba(255, 104, 124, 0.32)";
+    ctx.lineWidth = active ? 5 : 2;
+    ctx.shadowColor = "#ff304f";
+    ctx.shadowBlur = active ? 18 + Math.sin(time * 0.02) * 4 : 0;
+    ctx.beginPath();
+    ctx.moveTo(startX, startY);
+    ctx.lineTo(endX, endY);
+    ctx.stroke();
+    if (active) {
+      ctx.strokeStyle = "#fff1f2";
+      ctx.lineWidth = 1;
+      ctx.shadowBlur = 0;
+      ctx.stroke();
+    }
+
+    ctx.shadowBlur = active ? 12 : 0;
+    ctx.fillStyle = active ? "#ff5364" : "#79515c";
+    for (const point of [[startX, startY], [endX, endY]]) {
+      ctx.beginPath();
+      ctx.arc(point[0], point[1], 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 }
