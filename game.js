@@ -11,6 +11,7 @@ const playerColorText = document.getElementById("playerColorText");
 const activeSwatch = document.getElementById("activeSwatch");
 const activeColorText = document.getElementById("activeColorText");
 const matchText = document.getElementById("matchText");
+const orbStatus = document.getElementById("orbStatus");
 
 const world = {
   width: 960,
@@ -18,9 +19,9 @@ const world = {
   floorY: 430,
   ceilingY: 68,
   gapStart: 390,
-  gapEnd: 590,
+  gapEnd: 650,
   firstColorChangeX: 300,
-  secondColorChangeX: 520,
+  secondColorChangeX: 560,
 };
 
 const player = {
@@ -45,7 +46,13 @@ const portal = {
   height: 112,
 };
 
+const orbSpawns = [
+  { x: 340, y: world.floorY - player.height / 2, radius: 14, color: "amber" },
+  { x: 610, y: world.ceilingY + player.height / 2, radius: 14, color: "cyan" },
+];
+
 const keys = new Set();
+let orbs = [];
 let activeColor = "cyan";
 let started = false;
 let finished = false;
@@ -62,6 +69,7 @@ function resetPlayer() {
   player.facing = 1;
   player.gravity = 1;
   player.color = "cyan";
+  orbs = orbSpawns.map((orb) => ({ ...orb, collected: false }));
   activeColor = getActiveColor(player.x + player.width / 2);
   hasVisitedCeiling = false;
   hasReturnedToFloor = false;
@@ -87,7 +95,7 @@ restartButton.addEventListener("click", () => {
 });
 
 window.addEventListener("keydown", (event) => {
-  if (["ArrowLeft", "ArrowRight", "ArrowUp", "KeyA", "KeyD", "KeyW", "KeyC", "KeyG", "Space"].includes(event.code)) {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "KeyA", "KeyD", "KeyW", "KeyG", "Space"].includes(event.code)) {
     event.preventDefault();
   }
   if (!started && (event.code === "Enter" || event.code === "Space")) {
@@ -95,10 +103,6 @@ window.addEventListener("keydown", (event) => {
   }
   if (event.repeat || !started || finished) return;
   updateActiveColor();
-  if (event.code === "KeyC") {
-    player.color = player.color === "cyan" ? "amber" : "cyan";
-    updateHud();
-  }
   if (event.code === "KeyG") {
     switchGravity();
   }
@@ -118,6 +122,7 @@ function jump() {
 
 function updateHud() {
   const matches = player.color === activeColor;
+  const collectedOrbs = orbs.filter((orb) => orb.collected).length;
   playerSwatch.className = `color-swatch ${player.color}`;
   playerColorText.textContent = player.color === "cyan" ? "Cyan" : "Amber";
   activeSwatch.className = `color-swatch ${activeColor}`;
@@ -125,13 +130,22 @@ function updateHud() {
   matchText.textContent = matches ? "Colors match" : "Colors don't match";
   matchText.classList.toggle("mismatch", !matches);
   gravityStatus.textContent = `Gravity: ${player.gravity < 0 ? "Ceiling" : "Floor"} (G)`;
+  orbStatus.textContent = `Orbs: ${collectedOrbs}/${orbSpawns.length}`;
 
   if (!matches) {
-    objectiveText.textContent = "Match colors to flip gravity";
+    if (hasVisitedCeiling) {
+      objectiveText.textContent = `Collect the ${activeColor} orb to match`;
+    } else if (activeColor === "amber") {
+      objectiveText.textContent = "Collect the Amber orb to match";
+    } else {
+      objectiveText.textContent = "Continue into the Amber zone";
+    }
   } else if (hasReturnedToFloor) {
     objectiveText.textContent = "Reach the portal";
   } else if (hasVisitedCeiling) {
-    objectiveText.textContent = "Return to the floor";
+    objectiveText.textContent = "Cross the ceiling, then return to the floor";
+  } else if (orbs.some((orb) => !orb.collected && orb.color === "amber")) {
+    objectiveText.textContent = "Collect the Amber orb, then cross the gap";
   } else {
     objectiveText.textContent = "Cross the gap using the ceiling";
   }
@@ -155,6 +169,22 @@ function switchGravity() {
   player.gravity *= -1;
   player.grounded = false;
   updateHud();
+}
+
+function collectOrbs() {
+  for (const orb of orbs) {
+    if (orb.collected) continue;
+
+    const nearestX = Math.max(player.x, Math.min(orb.x, player.x + player.width));
+    const nearestY = Math.max(player.y, Math.min(orb.y, player.y + player.height));
+    const dx = orb.x - nearestX;
+    const dy = orb.y - nearestY;
+    if (dx * dx + dy * dy > orb.radius * orb.radius) continue;
+
+    orb.collected = true;
+    player.color = orb.color;
+    updateHud();
+  }
 }
 
 function update(dt) {
@@ -202,6 +232,7 @@ function update(dt) {
     resetPlayer();
   }
 
+  collectOrbs();
   const playerBottom = player.y + player.height;
   if (
     hasVisitedCeiling &&
@@ -276,7 +307,30 @@ function drawBackground(time) {
 
   drawPit();
   drawPortal(time);
+  drawOrbs(time);
   drawPlayer(time);
+}
+
+function drawOrbs(time) {
+  for (const orb of orbs) {
+    if (orb.collected) continue;
+
+    const color = orb.color === "cyan" ? "#75d9c5" : "#f0b968";
+    const pulse = 2 + Math.sin(time * 0.006 + orb.x) * 2;
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 18 + pulse;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(orb.x, orb.y, orb.radius + pulse * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+    ctx.beginPath();
+    ctx.arc(orb.x - 3, orb.y - 3, orb.radius * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 }
 
 function drawColorZones() {

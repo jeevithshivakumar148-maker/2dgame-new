@@ -3,17 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Color Match</title>
+    <title>Color Collection</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <main class="game-shell">
-      <canvas id="game" width="960" height="540" aria-label="Phase 3 color match platform game"></canvas>
+      <canvas id="game" width="960" height="540" aria-label="Phase 4 color collection platform game"></canvas>
 
       <section class="hud" aria-label="Game information">
         <div>
-          <span class="eyebrow">Phase 3</span>
-          <h1>Color Match</h1>
+          <span class="eyebrow">Phase 4</span>
+          <h1>Color Collection</h1>
         </div>
         <div class="hud-status">
           <div class="objective">
@@ -26,17 +26,18 @@
             <span>Active <i id="activeSwatch" class="color-swatch cyan"></i><b id="activeColorText">Cyan</b></span>
             <span id="matchText">Colors match</span>
           </div>
+          <div class="gravity-status" id="orbStatus">Orbs: 0/2</div>
         </div>
       </section>
 
       <section id="intro" class="intro-card" role="dialog" aria-modal="true">
-        <span class="eyebrow">Phase 3 · Training Ground</span>
-        <h2>Match the active color</h2>
-        <p>Active colors change as you move through each zone. Match your character to the color shown in the HUD before flipping gravity.</p>
+        <span class="eyebrow">Phase 4 · Training Ground</span>
+        <h2>Collect the right color</h2>
+        <p>Collect color orbs to change your character. Match the active color shown in the HUD before flipping gravity.</p>
         <div class="controls">
           <div><kbd>A</kbd><kbd>D</kbd><span>Move</span></div>
           <div><kbd>W</kbd><span>Jump</span></div>
-          <div><kbd>C</kbd><span>Change color</span></div>
+          <div><span>Collect orbs to change color</span></div>
           <div><kbd>G</kbd><span>Flip gravity</span></div>
         </div>
         <button id="startButton" type="button">Begin</button>
@@ -44,8 +45,8 @@
 
       <section id="complete" class="complete-card" aria-live="polite" hidden>
         <span class="eyebrow">Phase complete</span>
-        <h2>Gravity mastered!</h2>
-        <p>You crossed the gap and reached the portal using both gravity directions.</p>
+        <h2>Color collection mastered!</h2>
+        <p>You collected the right colors, crossed the gap, and reached the portal.</p>
         <button id="restartButton" type="button">Play again</button>
       </section>
     </main>
