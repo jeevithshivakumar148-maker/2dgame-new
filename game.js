@@ -19,6 +19,7 @@ const platformStatus = document.getElementById("platformStatus");
 const timerStatus = document.getElementById("timerStatus");
 const rotationStatus = document.getElementById("rotationStatus");
 const colorShiftStatus = document.getElementById("colorShiftStatus");
+const guardianStatus = document.getElementById("guardianStatus");
 
 const levelDuration = 45;
 const colorShiftInterval = 8;
@@ -215,6 +216,20 @@ const colorGates = [
   },
 ];
 
+const guardianStages = [
+  { color: "amber", gravity: -1 },
+  { color: "violet", gravity: 1 },
+  { color: "cyan", gravity: -1 },
+];
+
+const guardian = {
+  x: 820,
+  y: world.ceilingY,
+  width: 14,
+  height: world.height - world.ceilingY,
+  stageIndex: 0,
+};
+
 const portal = {
   x: 846,
   y: 318,
@@ -263,6 +278,7 @@ function resetPlayer(resetTimer = true) {
     gate.keyCollected = false;
     gate.unlocked = false;
   }
+  guardian.stageIndex = 0;
   updateHud();
 }
 
@@ -300,7 +316,7 @@ restartButton.addEventListener("click", () => {
 });
 
 window.addEventListener("keydown", (event) => {
-  if (["ArrowLeft", "ArrowRight", "ArrowUp", "KeyA", "KeyC", "KeyD", "KeyG", "KeyW", "Space"].includes(event.code)) {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "KeyA", "KeyC", "KeyD", "KeyE", "KeyG", "KeyW", "Space"].includes(event.code)) {
     event.preventDefault();
   }
   if (!started && (event.code === "Enter" || event.code === "Space")) {
@@ -312,6 +328,8 @@ window.addEventListener("keydown", (event) => {
     switchGravity();
   } else if (event.code === "KeyC") {
     cyclePlayerColor();
+  } else if (event.code === "KeyE") {
+    attemptGuardianChallenge();
   }
   keys.add(event.code);
 });
@@ -336,6 +354,7 @@ function updateHud() {
   const playerCenterX = player.x + player.width / 2;
   const nextWall = mazeWalls.find((wall) => wall.x + wall.width > playerCenterX);
   const nextGate = colorGates.find((gate) => !gate.unlocked && gate.x + gate.width > playerCenterX);
+  const guardianStage = guardianStages[guardian.stageIndex];
   playerSwatch.className = `color-swatch ${player.color}`;
   playerColorText.textContent = colorPalette[player.color].label;
   activeSwatch.className = `color-swatch ${activeColor}`;
@@ -355,6 +374,9 @@ function updateHud() {
   const shiftTimeRemaining = colorShiftInterval - (colorShiftTime % colorShiftInterval);
   colorShiftStatus.textContent = `Color shifts in: ${shiftTimeRemaining.toFixed(1)}s`;
   colorShiftStatus.classList.toggle("urgent", shiftTimeRemaining <= 2);
+  guardianStatus.textContent = guardianStage
+    ? `Guardian ${guardian.stageIndex + 1}/${guardianStages.length}: ${colorPalette[guardianStage.color].label} + ${guardianStage.gravity < 0 ? "ceiling" : "floor"} (E)`
+    : "Guardian defeated — exit open";
 
   if (nextGate && nextGate.x - playerCenterX < 140) {
     const gateColor = colorPalette[nextGate.color].label;
@@ -383,11 +405,11 @@ function finishGame(won) {
   finished = true;
   keys.clear();
   complete.hidden = false;
-  completionEyebrow.textContent = won ? "Speed run complete" : "Time expired";
-  completionTitle.textContent = won ? "Course cleared!" : "Out of time!";
+  completionEyebrow.textContent = won ? "Guardian defeated" : "Time expired";
+  completionTitle.textContent = won ? "Final exit unlocked!" : "Out of time!";
   completionMessage.textContent = won
-    ? `You cleared the course with ${Math.ceil(timeRemaining)} seconds remaining.`
-    : "The 45-second clock ran out. Restart and find a faster route.";
+    ? `You completed all three color and gravity matches with ${Math.ceil(timeRemaining)} seconds remaining.`
+    : "The 45-second clock ran out. Restart and find a faster route to the guardian.";
   updateHud();
   objectiveText.textContent = won ? "Portal reached" : "Time expired";
 }
@@ -656,7 +678,12 @@ function resolveSurfaces(previousY, supportedPlatformId, playerCenterX) {
 }
 
 function resolveMazeWalls(previousX) {
-  for (const barrier of [...mazeWalls, ...colorGates.filter((gate) => !gate.unlocked)]) {
+  const barriers = [
+    ...mazeWalls,
+    ...colorGates.filter((gate) => !gate.unlocked),
+    ...(guardian.stageIndex < guardianStages.length ? [guardian] : []),
+  ];
+  for (const barrier of barriers) {
     const overlaps = overlapsRect(player, barrier);
     if (overlaps) {
       if (previousX + player.width <= barrier.x) {
@@ -704,6 +731,19 @@ function updateColorGates() {
       updateHud();
     }
   }
+}
+
+function attemptGuardianChallenge() {
+  const stage = guardianStages[guardian.stageIndex];
+  if (!stage) return;
+
+  const closeToGuardian =
+    player.x + player.width >= guardian.x - 48 &&
+    player.x <= guardian.x + guardian.width + 48;
+  if (!closeToGuardian || player.color !== stage.color || player.gravity !== stage.gravity) return;
+
+  guardian.stageIndex += 1;
+  updateHud();
 }
 
 function update(dt) {
@@ -778,6 +818,7 @@ function update(dt) {
   collectOrbs();
   const playerBottom = player.y + player.height;
   if (
+    guardian.stageIndex === guardianStages.length &&
     colorGates.every((gate) => gate.unlocked) &&
     hasVisitedCeiling &&
     hasReturnedToFloor &&
@@ -850,6 +891,7 @@ function drawBackground(time) {
 
   drawMazeWalls();
   drawColorGates();
+  drawGuardian(time);
   drawMazePlatforms();
   drawRotatingPlatforms();
   drawMovingPlatforms(time);
@@ -924,6 +966,54 @@ function drawColorGates() {
 
     ctx.restore();
   }
+}
+
+function drawGuardian(time) {
+  const stage = guardianStages[guardian.stageIndex];
+  const centerY = guardian.y + guardian.height / 2;
+  const color = stage ? colorPalette[stage.color].hex : "#75d9c5";
+
+  ctx.save();
+  if (stage) {
+    ctx.globalAlpha = 0.24 + Math.sin(time * 0.012) * 0.06;
+    ctx.fillStyle = color;
+    ctx.fillRect(guardian.x, guardian.y, guardian.width, guardian.height);
+    ctx.globalAlpha = 1;
+    ctx.setLineDash([12, 9]);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(guardian.x + 1, guardian.y, guardian.width - 2, guardian.height);
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "#132b42";
+    roundedRect(guardian.x - 49, 194, 112, 52, 8);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    roundedRect(guardian.x - 49, 194, 112, 52, 8);
+    ctx.stroke();
+    ctx.fillStyle = "#e7f2f7";
+    ctx.font = "700 9px system-ui";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`GUARDIAN ${guardian.stageIndex + 1}/${guardianStages.length}`, guardian.x + 7, 210);
+    ctx.fillStyle = color;
+    ctx.fillText(
+      `${colorPalette[stage.color].label.toUpperCase()} · ${stage.gravity < 0 ? "CEILING" : "FLOOR"}`,
+      guardian.x + 7,
+      230
+    );
+  } else {
+    ctx.globalAlpha = 0.8;
+    ctx.fillStyle = color;
+    ctx.fillRect(guardian.x, guardian.y, guardian.width, 22);
+    ctx.fillRect(guardian.x, guardian.y + guardian.height - 22, guardian.width, 22);
+    ctx.fillStyle = "#b9f1e4";
+    ctx.font = "700 9px system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText("EXIT OPEN", guardian.x + 7, centerY);
+  }
+  ctx.restore();
 }
 
 function drawMazePlatforms() {
