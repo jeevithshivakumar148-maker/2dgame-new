@@ -17,6 +17,7 @@ const matchText = document.getElementById("matchText");
 const orbStatus = document.getElementById("orbStatus");
 const platformStatus = document.getElementById("platformStatus");
 const timerStatus = document.getElementById("timerStatus");
+const rotationStatus = document.getElementById("rotationStatus");
 
 const levelDuration = 60;
 
@@ -49,6 +50,7 @@ const player = {
   gravity: 1,
   color: "cyan",
   platformId: null,
+  platformOffset: null,
 };
 
 const floorSurfaces = [
@@ -69,6 +71,33 @@ const mazePlatforms = [
   { x: 260, y: 315, width: 45, height: 14 },
   { x: 420, y: 330, width: 28, height: 14 },
   { x: 535, y: 315, width: 40, height: 14 },
+];
+
+const rotatingPlatforms = [
+  {
+    id: "rotator-west",
+    centerX: 300,
+    centerY: 270,
+    length: 100,
+    thickness: 14,
+    amplitude: 0.55,
+    period: 5.2,
+    phase: 0,
+    angle: 0,
+    previousAngle: 0,
+  },
+  {
+    id: "rotator-east",
+    centerX: 570,
+    centerY: 260,
+    length: 100,
+    thickness: 14,
+    amplitude: 0.55,
+    period: 5.8,
+    phase: Math.PI / 2,
+    angle: 0.55,
+    previousAngle: 0.55,
+  },
 ];
 
 const movingPlatforms = [
@@ -143,6 +172,7 @@ function resetPlayer(resetTimer = true) {
   player.gravity = 1;
   player.color = "cyan";
   player.platformId = null;
+  player.platformOffset = null;
   resetMovingPlatforms();
   orbs = orbSpawns.map((orb) => ({ ...orb, collected: false }));
   activeColor = getActiveColor(player.x + player.width / 2);
@@ -160,6 +190,9 @@ function resetMovingPlatforms() {
     platform.timeLeft = platform.duration;
     platform.activated = false;
     platform.disappeared = false;
+  }
+  for (const platform of rotatingPlatforms) {
+    platform.angle = platform.previousAngle = platform.amplitude * Math.sin(platform.phase);
   }
 }
 
@@ -205,6 +238,7 @@ function jump() {
     player.vy = -player.gravity * player.jumpSpeed;
     player.grounded = false;
     player.platformId = null;
+    player.platformOffset = null;
   }
 }
 
@@ -225,6 +259,9 @@ function updateHud() {
   platformStatus.textContent = activePlatform?.temporary && activePlatform.activated
     ? `${activePlatform.id === "bridge" ? "Bridge" : "Lift"} vanishes in ${activePlatform.timeLeft.toFixed(1)}s`
     : "Platforms vanish after boarding";
+  rotationStatus.textContent = `Rotors: ${rotatingPlatforms
+    .map((platform) => `${Math.round((platform.angle * 180) / Math.PI)}°`)
+    .join(" / ")}`;
   timerStatus.textContent = `Time: ${Math.ceil(timeRemaining)}s`;
   timerStatus.classList.toggle("urgent", timeRemaining <= 10);
 
@@ -247,7 +284,7 @@ function finishGame(won) {
   keys.clear();
   complete.hidden = false;
   completionEyebrow.textContent = won ? "Time trial complete" : "Time expired";
-  completionTitle.textContent = won ? "Maze mastered!" : "Out of time!";
+  completionTitle.textContent = won ? "Rotation mastered!" : "Out of time!";
   completionMessage.textContent = won
     ? `You reached the portal with ${Math.ceil(timeRemaining)} seconds remaining.`
     : "The countdown reached zero. Restart and find a faster route through the maze.";
@@ -274,6 +311,7 @@ function switchGravity() {
   player.gravity *= -1;
   player.grounded = false;
   player.platformId = null;
+  player.platformOffset = null;
   updateHud();
 }
 
@@ -302,6 +340,81 @@ function updateMovingPlatforms(dt) {
     } else {
       platform.y = platform.minY + (platform.maxY - platform.minY) * (1 - progress);
     }
+  }
+}
+
+function updateRotatingPlatforms() {
+  for (const platform of rotatingPlatforms) {
+    platform.previousAngle = platform.angle;
+    platform.angle =
+      platform.amplitude * Math.sin((2 * Math.PI * levelTime) / platform.period + platform.phase);
+  }
+}
+
+function getRotatingSupportPoint(platform, offset, gravity, angle) {
+  const halfThickness = platform.thickness / 2;
+  const topSide = gravity > 0 ? 1 : -1;
+  return {
+    x: platform.centerX + offset * Math.cos(angle) + topSide * halfThickness * Math.sin(angle),
+    y: platform.centerY + offset * Math.sin(angle) - topSide * halfThickness * Math.cos(angle),
+  };
+}
+
+function carryRotatingPlatform(platform) {
+  if (player.platformOffset === null) return;
+  const previous = getRotatingSupportPoint(
+    platform,
+    player.platformOffset,
+    player.gravity,
+    platform.previousAngle
+  );
+  const current = getRotatingSupportPoint(
+    platform,
+    player.platformOffset,
+    player.gravity,
+    platform.angle
+  );
+  player.x += current.x - previous.x;
+  player.y += current.y - previous.y;
+}
+
+function resolveRotatingPlatforms(previousY, supportedPlatformId, playerCenterX) {
+  const previousBottom = previousY + player.height;
+  const playerBottom = player.y + player.height;
+
+  for (const platform of rotatingPlatforms) {
+    const cosine = Math.cos(platform.angle);
+    const horizontalReach =
+      (platform.length / 2) * cosine + (platform.thickness / 2) * Math.abs(Math.sin(platform.angle));
+    if (playerCenterX < platform.centerX - horizontalReach || playerCenterX > platform.centerX + horizontalReach) {
+      continue;
+    }
+
+    const surfaceY =
+      platform.centerY +
+      (playerCenterX - platform.centerX) * Math.tan(platform.angle) +
+      (player.gravity > 0 ? -1 : 1) * (platform.thickness / (2 * cosine));
+    const wasRiding = supportedPlatformId === platform.id;
+    const crossedSurface = player.gravity > 0
+      ? previousBottom <= surfaceY && playerBottom >= surfaceY
+      : previousY >= surfaceY && player.y <= surfaceY;
+    if (!wasRiding && !crossedSurface) continue;
+
+    const contactY = player.gravity > 0 ? playerBottom : player.y;
+    const offset = Math.max(
+      -platform.length / 2,
+      Math.min(
+        platform.length / 2,
+        (playerCenterX - platform.centerX) * cosine + (contactY - platform.centerY) * Math.sin(platform.angle)
+      )
+    );
+    const supportPoint = getRotatingSupportPoint(platform, offset, player.gravity, platform.angle);
+    player.y = player.gravity > 0 ? supportPoint.y - player.height : supportPoint.y;
+    player.vy = 0;
+    player.grounded = true;
+    player.platformId = platform.id;
+    player.platformOffset = offset;
+    return;
   }
 }
 
@@ -339,6 +452,9 @@ function resolveSurfaces(previousY, supportedPlatformId, playerCenterX) {
       player.grounded = true;
       return;
     }
+
+    resolveRotatingPlatforms(previousY, supportedPlatformId, playerCenterX);
+    if (player.grounded) return;
 
     for (const platform of movingPlatforms) {
       if (platform.disappeared) continue;
@@ -378,6 +494,9 @@ function resolveSurfaces(previousY, supportedPlatformId, playerCenterX) {
       player.grounded = true;
       return;
     }
+
+    resolveRotatingPlatforms(previousY, supportedPlatformId, playerCenterX);
+    if (player.grounded) return;
 
     for (const platform of movingPlatforms) {
       if (platform.disappeared) continue;
@@ -448,11 +567,15 @@ function update(dt) {
 
   const carriedPlatformId = player.platformId;
   updateMovingPlatforms(dt);
+  updateRotatingPlatforms();
   if (carriedPlatformId) {
     const platform = movingPlatforms.find((item) => item.id === carriedPlatformId);
     if (platform) {
       player.x += platform.x - platform.previousX;
       player.y += platform.y - platform.previousY;
+    } else {
+      const rotatingPlatform = rotatingPlatforms.find((item) => item.id === carriedPlatformId);
+      if (rotatingPlatform) carryRotatingPlatform(rotatingPlatform);
     }
   }
   const previousY = player.y;
@@ -486,6 +609,7 @@ function update(dt) {
   const playerCenterX = player.x + player.width / 2;
   player.grounded = false;
   player.platformId = null;
+  player.platformOffset = null;
   resolveSurfaces(previousY, supportedPlatformId, playerCenterX);
 
   if (player.y < -player.height || player.y > world.height + player.height) {
@@ -565,6 +689,7 @@ function drawBackground(time) {
 
   drawMazeWalls();
   drawMazePlatforms();
+  drawRotatingPlatforms();
   drawMovingPlatforms(time);
   drawPortal(time);
   drawOrbs(time);
@@ -600,6 +725,29 @@ function drawMazePlatforms() {
     ctx.lineWidth = 2;
     roundedRect(platform.x, platform.y, platform.width, platform.height, 5);
     ctx.stroke();
+  }
+}
+
+function drawRotatingPlatforms() {
+  for (const platform of rotatingPlatforms) {
+    ctx.save();
+    ctx.translate(platform.centerX, platform.centerY);
+    ctx.rotate(platform.angle);
+    ctx.shadowColor = "#b89cff";
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = "#23314c";
+    roundedRect(-platform.length / 2, -platform.thickness / 2, platform.length, platform.thickness, 6);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#b89cff";
+    ctx.lineWidth = 2;
+    roundedRect(-platform.length / 2, -platform.thickness / 2, platform.length, platform.thickness, 6);
+    ctx.stroke();
+    ctx.fillStyle = "#d7c8ff";
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 }
 
