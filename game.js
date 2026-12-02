@@ -20,10 +20,21 @@ const timerStatus = document.getElementById("timerStatus");
 const rotationStatus = document.getElementById("rotationStatus");
 const colorShiftStatus = document.getElementById("colorShiftStatus");
 const guardianStatus = document.getElementById("guardianStatus");
+const achievementStatus = document.getElementById("achievementStatus");
 
 const levelDuration = 45;
 const colorShiftInterval = 8;
 const activeColorOrder = ["cyan", "amber", "violet"];
+const gravityMasterAchievementKey = "gravity-master-achievement-unlocked";
+
+let gravityMasterUnlocked = false;
+let achievementStorageAvailable = true;
+try {
+  gravityMasterUnlocked = localStorage.getItem(gravityMasterAchievementKey) === "true";
+} catch (error) {
+  achievementStorageAvailable = false;
+  console.error("Unable to load the Gravity Master achievement.", error);
+}
 
 const world = {
   width: 960,
@@ -377,6 +388,13 @@ function updateHud() {
   guardianStatus.textContent = guardianStage
     ? `Guardian ${guardian.stageIndex + 1}/${guardianStages.length}: ${colorPalette[guardianStage.color].label} + ${guardianStage.gravity < 0 ? "ceiling" : "floor"} (E)`
     : "Guardian defeated — exit open";
+  achievementStatus.textContent = gravityMasterUnlocked
+    ? achievementStorageAvailable
+      ? "Achievement unlocked: Gravity Master"
+      : "Gravity Master unlocked this session (storage unavailable)"
+    : achievementStorageAvailable
+      ? "Achievement: Gravity Master locked"
+      : "Achievement storage unavailable";
 
   if (nextGate && nextGate.x - playerCenterX < 140) {
     const gateColor = colorPalette[nextGate.color].label;
@@ -405,13 +423,25 @@ function finishGame(won) {
   finished = true;
   keys.clear();
   complete.hidden = false;
-  completionEyebrow.textContent = won ? "Guardian defeated" : "Time expired";
-  completionTitle.textContent = won ? "Final exit unlocked!" : "Out of time!";
+  if (won) unlockGravityMasterAchievement();
+  completionEyebrow.textContent = won ? "Achievement unlocked" : "Time expired";
+  completionTitle.textContent = won ? "Gravity Master!" : "Out of time!";
   completionMessage.textContent = won
-    ? `You completed all three color and gravity matches with ${Math.ceil(timeRemaining)} seconds remaining.`
+    ? `You mastered every mechanic and reached the final portal with ${Math.ceil(timeRemaining)} seconds remaining.`
     : "The 45-second clock ran out. Restart and find a faster route to the guardian.";
   updateHud();
   objectiveText.textContent = won ? "Portal reached" : "Time expired";
+}
+
+function unlockGravityMasterAchievement() {
+  if (gravityMasterUnlocked) return;
+  gravityMasterUnlocked = true;
+  try {
+    localStorage.setItem(gravityMasterAchievementKey, "true");
+  } catch (error) {
+    achievementStorageAvailable = false;
+    console.error("Unable to save the Gravity Master achievement.", error);
+  }
 }
 
 function getActiveColor() {
