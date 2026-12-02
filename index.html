@@ -3,22 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Disappearing Platforms</title>
+    <title>Gravity Maze</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <main class="game-shell">
-      <canvas id="game" width="960" height="540" aria-label="Phase 8 disappearing platform game"></canvas>
+      <canvas id="game" width="960" height="540" aria-label="Phase 9 gravity maze game"></canvas>
 
       <section class="hud" aria-label="Game information">
         <div>
-          <span class="eyebrow">Phase 8</span>
-          <h1>Disappearing Platforms</h1>
+          <span class="eyebrow">Phase 9</span>
+          <h1>Gravity Maze</h1>
         </div>
         <div class="hud-status">
           <div class="objective">
             <span class="objective-dot"></span>
-            <span id="objectiveText">Cross the gap and reach the portal</span>
+            <span id="objectiveText">Switch to ceiling gravity for the next barrier</span>
           </div>
           <div class="gravity-status" id="gravityStatus">Gravity: Floor</div>
           <div class="color-status" aria-live="polite">
@@ -32,9 +32,9 @@
       </section>
 
       <section id="intro" class="intro-card" role="dialog" aria-modal="true">
-        <span class="eyebrow">Phase 8 · Training Ground</span>
-        <h2>Move before it disappears</h2>
-        <p>Moving platforms vanish a few seconds after you board. Collect the right orb, match the active color, and plan your gravity switches before time runs out.</p>
+        <span class="eyebrow">Phase 9 · Training Ground</span>
+        <h2>Find the matching passage</h2>
+        <p>Barriers alternate between narrow ceiling and floor passages. Collect each color orb and match the active color before switching gravity to find your way through the maze.</p>
         <div class="controls">
           <div><kbd>A</kbd><kbd>D</kbd><span>Move</span></div>
           <div><kbd>W</kbd><span>Jump</span></div>
@@ -46,8 +46,8 @@
 
       <section id="complete" class="complete-card" aria-live="polite" hidden>
         <span class="eyebrow">Phase complete</span>
-        <h2>Route mastered!</h2>
-        <p>You crossed the temporary platforms and reached the portal before they disappeared.</p>
+        <h2>Maze mastered!</h2>
+        <p>You matched the active colors, navigated every gravity passage, and reached the portal.</p>
         <button id="restartButton" type="button">Play again</button>
       </section>
     </main>

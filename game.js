@@ -19,12 +19,6 @@ const world = {
   height: 540,
   floorY: 430,
   ceilingY: 68,
-  gapStart: 390,
-  gapEnd: 650,
-  exitGapStart: 730,
-  exitLedgeStart: 820,
-  exitLedgeY: 270,
-  bridgeY: 218,
   firstColorChangeX: 300,
   secondColorChangeX: 560,
 };
@@ -52,26 +46,38 @@ const player = {
 };
 
 const floorSurfaces = [
-  { x: 0, y: world.floorY, width: world.gapStart },
-  { x: world.gapEnd, y: world.floorY, width: world.exitGapStart - world.gapEnd },
-  { x: world.exitLedgeStart, y: world.exitLedgeY, width: world.width - world.exitLedgeStart },
+  { x: 0, y: world.floorY, width: world.width },
 ];
 
-const ceilingSurfaces = [{ x: 0, y: world.ceilingY, width: world.gapStart }];
+const ceilingSurfaces = [{ x: 0, y: world.ceilingY, width: world.width }];
+
+const mazeWalls = [
+  { x: 210, y: 135, width: 24, height: world.floorY - 135, passageGravity: -1 },
+  { x: 390, y: world.ceilingY, width: 24, height: 365 - world.ceilingY, passageGravity: 1 },
+  { x: 500, y: 135, width: 24, height: world.floorY - 135, passageGravity: -1 },
+  { x: 650, y: world.ceilingY, width: 24, height: 365 - world.ceilingY, passageGravity: 1 },
+  { x: 780, y: 135, width: 24, height: world.floorY - 135, passageGravity: -1 },
+];
+
+const mazePlatforms = [
+  { x: 260, y: 315, width: 45, height: 14 },
+  { x: 420, y: 330, width: 28, height: 14 },
+  { x: 535, y: 315, width: 40, height: 14 },
+];
 
 const movingPlatforms = [
   {
     id: "bridge",
     axis: "horizontal",
-    x: world.gapStart,
-    y: world.bridgeY,
-    previousX: world.gapStart,
-    previousY: world.bridgeY,
-    width: 130,
+    x: 110,
+    y: 350,
+    previousX: 110,
+    previousY: 350,
+    width: 40,
     height: 16,
-    minX: world.gapStart,
-    maxX: 650,
-    period: 8,
+    minX: 110,
+    maxX: 130,
+    period: 5,
     temporary: true,
     duration: 3.4,
     timeLeft: 3.4,
@@ -81,14 +87,14 @@ const movingPlatforms = [
   {
     id: "lift",
     axis: "vertical",
-    x: 710,
-    y: 380,
-    previousX: 710,
-    previousY: 380,
-    width: 110,
+    x: 680,
+    y: 350,
+    previousX: 680,
+    previousY: 350,
+    width: 60,
     height: 16,
     minY: 250,
-    maxY: 380,
+    maxY: 350,
     period: 4.5,
     temporary: true,
     duration: 3.4,
@@ -99,15 +105,15 @@ const movingPlatforms = [
 ];
 
 const portal = {
-  x: 835,
-  y: 158,
+  x: 846,
+  y: 318,
   width: 64,
   height: 112,
 };
 
 const orbSpawns = [
-  { x: 340, y: world.floorY - player.height / 2, radius: 14, color: "amber" },
-  { x: 610, y: world.bridgeY + movingPlatforms[0].height + player.height / 2, radius: 14, color: "violet" },
+  { x: 278, y: 128, radius: 14, color: "amber" },
+  { x: 540, y: 128, radius: 14, color: "violet" },
 ];
 
 const keys = new Set();
@@ -198,6 +204,8 @@ function updateHud() {
   const matches = player.color === activeColor;
   const collectedOrbs = orbs.filter((orb) => orb.collected).length;
   const activePlatform = movingPlatforms.find((platform) => platform.id === player.platformId);
+  const playerCenterX = player.x + player.width / 2;
+  const nextWall = mazeWalls.find((wall) => wall.x + wall.width > playerCenterX);
   playerSwatch.className = `color-swatch ${player.color}`;
   playerColorText.textContent = colorPalette[player.color].label;
   activeSwatch.className = `color-swatch ${activeColor}`;
@@ -211,23 +219,16 @@ function updateHud() {
     : "Platforms vanish after boarding";
 
   if (!matches) {
-    if (activeColor === "cyan" && !hasVisitedCeiling) {
-      objectiveText.textContent = "Continue into the Amber zone";
-    } else {
-      objectiveText.textContent = `Collect the ${colorPalette[activeColor].label} orb to match`;
-    }
-  } else if (hasReturnedToFloor && player.x + player.width / 2 >= world.exitLedgeStart) {
-    objectiveText.textContent = "Reach the portal";
-  } else if (hasReturnedToFloor && player.platformId === "lift") {
-    objectiveText.textContent = "Ride the lift to the exit ledge";
-  } else if (hasReturnedToFloor) {
-    objectiveText.textContent = "Time your jump onto the moving lift";
-  } else if (hasVisitedCeiling) {
-    objectiveText.textContent = "Ride the bridge, then return to the floor";
-  } else if (orbs.some((orb) => !orb.collected && orb.color === "amber")) {
-    objectiveText.textContent = "Collect the Amber orb, then cross the gap";
+    objectiveText.textContent = `Collect the ${colorPalette[activeColor].label} orb to switch gravity`;
+  } else if (nextWall) {
+    const passage = nextWall.passageGravity < 0 ? "ceiling" : "floor";
+    objectiveText.textContent = player.gravity === nextWall.passageGravity
+      ? `Use the ${passage} passage through the barrier`
+      : `Switch to ${passage} gravity for the next barrier`;
+  } else if (player.gravity < 0) {
+    objectiveText.textContent = "Return to the floor, then reach the portal";
   } else {
-    objectiveText.textContent = "Board the moving bridge to cross the gap";
+    objectiveText.textContent = "Reach the portal";
   }
 }
 
@@ -305,6 +306,17 @@ function resolveSurfaces(previousY, supportedPlatformId, playerCenterX) {
       }
     }
 
+    for (const platform of mazePlatforms) {
+      const overlapsX = player.x + player.width > platform.x && player.x < platform.x + platform.width;
+      const crossedTop = previousBottom <= platform.y && playerBottom >= platform.y;
+      if (!overlapsX || !crossedTop) continue;
+
+      player.y = platform.y - player.height;
+      player.vy = 0;
+      player.grounded = true;
+      return;
+    }
+
     for (const platform of movingPlatforms) {
       if (platform.disappeared) continue;
       const overlapsX = player.x + player.width > platform.x && player.x < platform.x + platform.width;
@@ -331,6 +343,19 @@ function resolveSurfaces(previousY, supportedPlatformId, playerCenterX) {
       }
     }
 
+    for (const platform of mazePlatforms) {
+      const overlapsX = player.x + player.width > platform.x && player.x < platform.x + platform.width;
+      const crossedUnderside =
+        previousY >= platform.y + platform.height &&
+        player.y <= platform.y + platform.height;
+      if (!overlapsX || !crossedUnderside) continue;
+
+      player.y = platform.y + platform.height;
+      player.vy = 0;
+      player.grounded = true;
+      return;
+    }
+
     for (const platform of movingPlatforms) {
       if (platform.disappeared) continue;
       const overlapsX = player.x + player.width > platform.x && player.x < platform.x + platform.width;
@@ -348,6 +373,28 @@ function resolveSurfaces(previousY, supportedPlatformId, playerCenterX) {
       hasVisitedCeiling = true;
       return;
     }
+  }
+}
+
+function resolveMazeWalls(previousX) {
+  for (const wall of mazeWalls) {
+    const overlaps =
+      player.x + player.width > wall.x &&
+      player.x < wall.x + wall.width &&
+      player.y + player.height > wall.y &&
+      player.y < wall.y + wall.height;
+    if (!overlaps) continue;
+
+    if (previousX + player.width <= wall.x) {
+      player.x = wall.x - player.width;
+    } else if (previousX >= wall.x + wall.width) {
+      player.x = wall.x + wall.width;
+    } else if (previousX + player.width / 2 < wall.x + wall.width / 2) {
+      player.x = wall.x - player.width;
+    } else {
+      player.x = wall.x + wall.width;
+    }
+    player.vx = 0;
   }
 }
 
@@ -380,6 +427,7 @@ function update(dt) {
     }
   }
   const previousY = player.y;
+  const previousX = player.x;
 
   const left = keys.has("KeyA") || keys.has("ArrowLeft");
   const right = keys.has("KeyD") || keys.has("ArrowRight");
@@ -403,6 +451,7 @@ function update(dt) {
   player.y += player.vy * dt;
 
   player.x = Math.max(24, Math.min(world.width - player.width - 24, player.x));
+  resolveMazeWalls(previousX);
 
   updateActiveColor();
   const playerCenterX = player.x + player.width / 2;
@@ -472,10 +521,10 @@ function drawBackground(time) {
   }
 
   ctx.fillStyle = "#132b42";
-  ctx.fillRect(0, 0, world.gapStart, world.ceilingY);
+  ctx.fillRect(0, 0, world.width, world.ceilingY);
   drawColorZones();
   ctx.fillStyle = "#547a8d";
-  ctx.fillRect(0, world.ceilingY, world.gapStart, 5);
+  ctx.fillRect(0, world.ceilingY, world.width, 5);
 
   ctx.fillStyle = "rgba(255,255,255,0.025)";
   for (let x = 35; x < world.width; x += 70) {
@@ -484,15 +533,47 @@ function drawBackground(time) {
         ctx.fillRect(x, surface.y + 5, 1, world.height - surface.y);
       }
     }
-    if (x < world.gapStart) ctx.fillRect(x, 0, 1, world.ceilingY);
+    ctx.fillRect(x, 0, 1, world.ceilingY);
   }
 
-  drawPit(world.gapStart, world.gapEnd);
-  drawPit(world.exitGapStart, world.exitLedgeStart);
+  drawMazeWalls();
+  drawMazePlatforms();
   drawMovingPlatforms(time);
   drawPortal(time);
   drawOrbs(time);
   drawPlayer(time);
+}
+
+function drawMazeWalls() {
+  for (const wall of mazeWalls) {
+    ctx.fillStyle = "#10283b";
+    ctx.fillRect(wall.x, wall.y, wall.width, wall.height);
+    ctx.fillStyle = "#426779";
+    ctx.fillRect(wall.x, wall.y, 3, wall.height);
+    ctx.fillStyle = "rgba(117, 217, 197, 0.5)";
+    ctx.fillRect(
+      wall.x,
+      wall.passageGravity < 0 ? wall.y - 3 : wall.y + wall.height,
+      wall.width,
+      3
+    );
+    ctx.fillStyle = "rgba(186, 212, 229, 0.12)";
+    for (let y = wall.y + 14; y < wall.y + wall.height; y += 24) {
+      ctx.fillRect(wall.x + 7, y, wall.width - 11, 2);
+    }
+  }
+}
+
+function drawMazePlatforms() {
+  for (const platform of mazePlatforms) {
+    ctx.fillStyle = "#18364a";
+    roundedRect(platform.x, platform.y, platform.width, platform.height, 5);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(117, 217, 197, 0.72)";
+    ctx.lineWidth = 2;
+    roundedRect(platform.x, platform.y, platform.width, platform.height, 5);
+    ctx.stroke();
+  }
 }
 
 function drawOrbs(time) {
@@ -543,23 +624,6 @@ function drawColorZones() {
   ctx.lineTo(world.secondColorChangeX, world.floorY - 8);
   ctx.stroke();
   ctx.restore();
-}
-
-function drawPit(start, end) {
-  const gradient = ctx.createLinearGradient(0, world.floorY, 0, world.height);
-  gradient.addColorStop(0, "rgba(5, 12, 23, 0.18)");
-  gradient.addColorStop(1, "rgba(5, 12, 23, 0.82)");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(start, world.floorY, end - start, world.height - world.floorY);
-  ctx.strokeStyle = "rgba(117, 217, 197, 0.38)";
-  ctx.setLineDash([5, 8]);
-  ctx.beginPath();
-  ctx.moveTo(start, world.floorY + 18);
-  ctx.lineTo(start, world.height);
-  ctx.moveTo(end, world.floorY + 18);
-  ctx.lineTo(end, world.height);
-  ctx.stroke();
-  ctx.setLineDash([]);
 }
 
 function drawMovingPlatforms(time) {
