@@ -519,6 +519,20 @@ function drawMovingPlatforms() {
   for (const platform of movingPlatforms) {
     const color = platform.id === "bridge" ? "#75d9c5" : "#f0b968";
     ctx.save();
+    ctx.strokeStyle = "rgba(186, 212, 229, 0.18)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 8]);
+    ctx.beginPath();
+    if (platform.axis === "horizontal") {
+      ctx.moveTo(platform.minX + platform.width / 2, platform.y + platform.height / 2);
+      ctx.lineTo(platform.maxX + platform.width / 2, platform.y + platform.height / 2);
+    } else {
+      const centerX = platform.x + platform.width / 2;
+      ctx.moveTo(centerX, platform.minY + platform.height / 2);
+      ctx.lineTo(centerX, platform.maxY + platform.height / 2);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
     ctx.shadowColor = color;
     ctx.shadowBlur = 14;
     ctx.fillStyle = "#18364a";
