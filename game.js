@@ -55,7 +55,10 @@ const player = {
 };
 
 const floorSurfaces = [
-  { x: 0, y: world.floorY, width: world.width },
+  { x: 0, y: world.floorY, width: 300 },
+  { x: 340, y: world.floorY, width: 130 },
+  { x: 520, y: world.floorY, width: 180 },
+  { x: 745, y: world.floorY, width: world.width - 745 },
 ];
 
 const ceilingSurfaces = [{ x: 0, y: world.ceilingY, width: world.width }];
@@ -69,9 +72,12 @@ const mazeWalls = [
 ];
 
 const mazePlatforms = [
-  { x: 260, y: 315, width: 45, height: 14 },
-  { x: 420, y: 330, width: 28, height: 14 },
-  { x: 535, y: 315, width: 40, height: 14 },
+  { x: 292, y: 355, width: 58, height: 14, attachment: "floor" },
+  { x: 462, y: 350, width: 60, height: 14, attachment: "floor" },
+  { x: 690, y: 355, width: 60, height: 14, attachment: "floor" },
+  { x: 250, y: 135, width: 65, height: 14, attachment: "ceiling" },
+  { x: 535, y: 145, width: 65, height: 14, attachment: "ceiling" },
+  { x: 680, y: 135, width: 35, height: 14, attachment: "ceiling" },
 ];
 
 const rotatingPlatforms = [
@@ -294,10 +300,10 @@ function finishGame(won) {
   keys.clear();
   complete.hidden = false;
   completionEyebrow.textContent = won ? "Time trial complete" : "Time expired";
-  completionTitle.textContent = won ? "Color shift mastered!" : "Out of time!";
+  completionTitle.textContent = won ? "Gravity route solved!" : "Out of time!";
   completionMessage.textContent = won
-    ? `You adapted to the changing colors and reached the portal with ${Math.ceil(timeRemaining)} seconds remaining.`
-    : "The countdown reached zero. Restart and find a faster route through the maze.";
+    ? `You solved the platform route and reached the portal with ${Math.ceil(timeRemaining)} seconds remaining.`
+    : "The countdown reached zero. Restart and find a faster route through the puzzle.";
   updateHud();
   objectiveText.textContent = won ? "Portal reached" : "Time expired";
 }
@@ -458,6 +464,7 @@ function resolveSurfaces(previousY, supportedPlatformId, playerCenterX) {
     }
 
     for (const platform of mazePlatforms) {
+      if (platform.attachment === "ceiling") continue;
       const overlapsX = player.x + player.width > platform.x && player.x < platform.x + platform.width;
       const crossedTop = previousBottom <= platform.y && playerBottom >= platform.y;
       if (!overlapsX || !crossedTop) continue;
@@ -498,6 +505,7 @@ function resolveSurfaces(previousY, supportedPlatformId, playerCenterX) {
     }
 
     for (const platform of mazePlatforms) {
+      if (platform.attachment === "floor") continue;
       const overlapsX = player.x + player.width > platform.x && player.x < platform.x + platform.width;
       const crossedUnderside =
         previousY >= platform.y + platform.height &&
@@ -687,6 +695,7 @@ function drawBackground(time) {
     ctx.fillRect(surface.x, surface.y, surface.width, 5);
     ctx.fillStyle = "#112638";
   }
+  drawFloorGaps();
 
   ctx.fillStyle = "#132b42";
   ctx.fillRect(0, 0, world.width, world.ceilingY);
@@ -735,13 +744,37 @@ function drawMazeWalls() {
 
 function drawMazePlatforms() {
   for (const platform of mazePlatforms) {
+    const color = platform.attachment === "ceiling" ? "#f0b968" : "#75d9c5";
     ctx.fillStyle = "#18364a";
     roundedRect(platform.x, platform.y, platform.width, platform.height, 5);
     ctx.fill();
-    ctx.strokeStyle = "rgba(117, 217, 197, 0.72)";
+    ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     roundedRect(platform.x, platform.y, platform.width, platform.height, 5);
     ctx.stroke();
+  }
+}
+
+function drawFloorGaps() {
+  for (let index = 0; index < floorSurfaces.length - 1; index += 1) {
+    const start = floorSurfaces[index].x + floorSurfaces[index].width;
+    const end = floorSurfaces[index + 1].x;
+    if (end <= start) continue;
+
+    const gradient = ctx.createLinearGradient(0, world.floorY, 0, world.height);
+    gradient.addColorStop(0, "rgba(5, 12, 23, 0.2)");
+    gradient.addColorStop(1, "rgba(5, 12, 23, 0.88)");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(start, world.floorY, end - start, world.height - world.floorY);
+    ctx.strokeStyle = "rgba(117, 217, 197, 0.38)";
+    ctx.setLineDash([5, 8]);
+    ctx.beginPath();
+    ctx.moveTo(start, world.floorY + 12);
+    ctx.lineTo(start, world.height);
+    ctx.moveTo(end, world.floorY + 12);
+    ctx.lineTo(end, world.height);
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
 }
 
