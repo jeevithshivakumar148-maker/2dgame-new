@@ -5,11 +5,18 @@ const complete = document.getElementById("complete");
 const startButton = document.getElementById("startButton");
 const restartButton = document.getElementById("restartButton");
 const objectiveText = document.getElementById("objectiveText");
+const gravityStatus = document.getElementById("gravityStatus");
+const playerSwatch = document.getElementById("playerSwatch");
+const playerColorText = document.getElementById("playerColorText");
+const matchText = document.getElementById("matchText");
 
 const world = {
   width: 960,
   height: 540,
   floorY: 430,
+  ceilingY: 68,
+  gapStart: 390,
+  gapEnd: 590,
 };
 
 const player = {
@@ -23,6 +30,8 @@ const player = {
   jumpSpeed: 620,
   grounded: false,
   facing: 1,
+  gravity: 1,
+  color: "cyan",
 };
 
 const portal = {
@@ -33,8 +42,11 @@ const portal = {
 };
 
 const keys = new Set();
+const activeColor = "cyan";
 let started = false;
 let finished = false;
+let hasVisitedCeiling = false;
+let hasReturnedToFloor = false;
 let lastTime = performance.now();
 
 function resetPlayer() {
@@ -44,6 +56,11 @@ function resetPlayer() {
   player.vy = 0;
   player.grounded = true;
   player.facing = 1;
+  player.gravity = 1;
+  player.color = "cyan";
+  hasVisitedCeiling = false;
+  hasReturnedToFloor = false;
+  updateHud();
 }
 
 resetPlayer();
@@ -59,18 +76,25 @@ startButton.addEventListener("click", startGame);
 restartButton.addEventListener("click", () => {
   finished = false;
   complete.hidden = true;
-  objectiveText.textContent = "Reach the portal";
   resetPlayer();
   started = true;
   lastTime = performance.now();
 });
 
 window.addEventListener("keydown", (event) => {
-  if (["ArrowLeft", "ArrowRight", "ArrowUp", "KeyA", "KeyD", "KeyW", "Space"].includes(event.code)) {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "KeyA", "KeyD", "KeyW", "KeyC", "KeyG", "Space"].includes(event.code)) {
     event.preventDefault();
   }
   if (!started && (event.code === "Enter" || event.code === "Space")) {
     startGame();
+  }
+  if (event.repeat || !started || finished) return;
+  if (event.code === "KeyC") {
+    player.color = player.color === "cyan" ? "amber" : "cyan";
+    updateHud();
+  }
+  if (event.code === "KeyG") {
+    switchGravity();
   }
   keys.add(event.code);
 });
@@ -81,9 +105,35 @@ window.addEventListener("keyup", (event) => {
 
 function jump() {
   if (player.grounded) {
-    player.vy = -player.jumpSpeed;
+    player.vy = -player.gravity * player.jumpSpeed;
     player.grounded = false;
   }
+}
+
+function updateHud() {
+  const matches = player.color === activeColor;
+  playerSwatch.className = `color-swatch ${player.color}`;
+  playerColorText.textContent = player.color === "cyan" ? "Cyan" : "Amber";
+  matchText.textContent = matches ? "Colors match" : "Colors don't match";
+  matchText.classList.toggle("mismatch", !matches);
+  gravityStatus.textContent = `Gravity: ${player.gravity < 0 ? "Ceiling" : "Floor"} (G)`;
+
+  if (!matches) {
+    objectiveText.textContent = "Match colors to flip gravity";
+  } else if (hasReturnedToFloor) {
+    objectiveText.textContent = "Reach the portal";
+  } else if (hasVisitedCeiling) {
+    objectiveText.textContent = "Return to the floor";
+  } else {
+    objectiveText.textContent = "Cross the gap using the ceiling";
+  }
+}
+
+function switchGravity() {
+  if (player.color !== activeColor) return;
+  player.gravity *= -1;
+  player.grounded = false;
+  updateHud();
 }
 
 function update(dt) {
@@ -105,21 +155,36 @@ function update(dt) {
 
   if (jumpPressed) jump();
 
-  player.vy += 1500 * dt;
+  player.vy += player.gravity * 1500 * dt;
   player.x += player.vx * dt;
   player.y += player.vy * dt;
 
   player.x = Math.max(24, Math.min(world.width - player.width - 24, player.x));
 
-  if (player.y + player.height >= world.floorY) {
+  const playerCenterX = player.x + player.width / 2;
+  const onFloor = playerCenterX < world.gapStart || playerCenterX > world.gapEnd;
+  player.grounded = false;
+  if (player.gravity > 0 && onFloor && player.y + player.height >= world.floorY && player.vy >= 0) {
     player.y = world.floorY - player.height;
     player.vy = 0;
     player.grounded = true;
+    if (hasVisitedCeiling) hasReturnedToFloor = true;
+  } else if (player.gravity < 0 && player.y <= world.ceilingY && player.vy <= 0) {
+    player.y = world.ceilingY;
+    player.vy = 0;
+    player.grounded = true;
+    hasVisitedCeiling = true;
   }
 
-  const playerCenterX = player.x + player.width / 2;
+  if (player.y > world.height + player.height) {
+    resetPlayer();
+  }
+
   const playerBottom = player.y + player.height;
   if (
+    hasVisitedCeiling &&
+    hasReturnedToFloor &&
+    player.gravity > 0 &&
     playerCenterX > portal.x &&
     playerCenterX < portal.x + portal.width &&
     playerBottom > portal.y &&
@@ -129,6 +194,8 @@ function update(dt) {
     complete.hidden = false;
     objectiveText.textContent = "Portal reached";
   }
+
+  updateHud();
 }
 
 function roundedRect(x, y, width, height, radius) {
@@ -162,18 +229,48 @@ function drawBackground(time) {
   ctx.globalAlpha = 1;
 
   ctx.fillStyle = "#112638";
-  ctx.fillRect(0, world.floorY, world.width, world.height - world.floorY);
+  ctx.fillRect(0, world.floorY, world.gapStart, world.height - world.floorY);
+  ctx.fillRect(world.gapEnd, world.floorY, world.width - world.gapEnd, world.height - world.floorY);
 
   ctx.fillStyle = "#31596a";
-  ctx.fillRect(0, world.floorY, world.width, 5);
+  ctx.fillRect(0, world.floorY, world.gapStart, 5);
+  ctx.fillRect(world.gapEnd, world.floorY, world.width - world.gapEnd, 5);
+
+  ctx.fillStyle = "#132b42";
+  ctx.fillRect(0, 0, world.width, world.ceilingY);
+  ctx.fillStyle = "#547a8d";
+  ctx.fillRect(0, world.ceilingY, world.width, 5);
+  ctx.fillStyle = "rgba(117, 217, 197, 0.12)";
+  ctx.fillRect(world.gapStart, world.ceilingY + 5, world.gapEnd - world.gapStart, 5);
 
   ctx.fillStyle = "rgba(255,255,255,0.025)";
   for (let x = 35; x < world.width; x += 70) {
-    ctx.fillRect(x, world.floorY + 5, 1, world.height - world.floorY);
+    if (x < world.gapStart || x > world.gapEnd) {
+      ctx.fillRect(x, world.floorY + 5, 1, world.height - world.floorY);
+    }
+    ctx.fillRect(x, 0, 1, world.ceilingY);
   }
 
+  drawPit();
   drawPortal(time);
   drawPlayer(time);
+}
+
+function drawPit() {
+  const gradient = ctx.createLinearGradient(0, world.floorY, 0, world.height);
+  gradient.addColorStop(0, "rgba(5, 12, 23, 0.18)");
+  gradient.addColorStop(1, "rgba(5, 12, 23, 0.82)");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(world.gapStart, world.floorY, world.gapEnd - world.gapStart, world.height - world.floorY);
+  ctx.strokeStyle = "rgba(117, 217, 197, 0.38)";
+  ctx.setLineDash([5, 8]);
+  ctx.beginPath();
+  ctx.moveTo(world.gapStart, world.floorY + 18);
+  ctx.lineTo(world.gapStart, world.height);
+  ctx.moveTo(world.gapEnd, world.floorY + 18);
+  ctx.lineTo(world.gapEnd, world.height);
+  ctx.stroke();
+  ctx.setLineDash([]);
 }
 
 function drawPortal(time) {
@@ -246,13 +343,16 @@ function drawPlayer(time) {
   ctx.arc(20, 12, 7, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = "#75b9bd";
+  ctx.fillStyle = player.color === "cyan" ? "#75d9c5" : "#f0b968";
   ctx.beginPath();
-  ctx.arc(23, 11, 2.5, 0, Math.PI * 2);
+  ctx.arc(23, 11, 3.5, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = "#b4d0dc";
   roundedRect(8, 24, 22, 19, 8);
+  ctx.fill();
+  ctx.fillStyle = player.color === "cyan" ? "#75d9c5" : "#f0b968";
+  roundedRect(16, 29, 6, 6, 2);
   ctx.fill();
 
   ctx.fillStyle = "#6e98a6";
