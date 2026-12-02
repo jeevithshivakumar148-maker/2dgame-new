@@ -105,6 +105,11 @@ p {
   color: #b7d1e1;
 }
 
+#timerStatus.urgent {
+  border-color: rgba(255, 139, 125, 0.6);
+  color: #ff9a8d;
+}
+
 .color-status {
   display: flex;
   align-items: center;

@@ -3,17 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Gravity Maze</title>
+    <title>Time Trial</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <main class="game-shell">
-      <canvas id="game" width="960" height="540" aria-label="Phase 9 gravity maze game"></canvas>
+      <canvas id="game" width="960" height="540" aria-label="Phase 10 gravity maze time trial"></canvas>
 
       <section class="hud" aria-label="Game information">
         <div>
-          <span class="eyebrow">Phase 9</span>
-          <h1>Gravity Maze</h1>
+          <span class="eyebrow">Phase 10</span>
+          <h1>Time Trial</h1>
         </div>
         <div class="hud-status">
           <div class="objective">
@@ -28,13 +28,14 @@
           </div>
           <div class="gravity-status" id="orbStatus">Orbs: 0/2</div>
           <div class="gravity-status" id="platformStatus">Platforms vanish after boarding</div>
+          <div class="gravity-status" id="timerStatus">Time: 60s</div>
         </div>
       </section>
 
       <section id="intro" class="intro-card" role="dialog" aria-modal="true">
-        <span class="eyebrow">Phase 9 · Training Ground</span>
-        <h2>Find the matching passage</h2>
-        <p>Barriers alternate between narrow ceiling and floor passages. Collect each color orb and match the active color before switching gravity to find your way through the maze.</p>
+        <span class="eyebrow">Phase 10 · Training Ground</span>
+        <h2>Beat the clock</h2>
+        <p>Reach the portal within 60 seconds. Collect each color orb, avoid the barriers, and switch gravity only when your color matches the active zone.</p>
         <div class="controls">
           <div><kbd>A</kbd><kbd>D</kbd><span>Move</span></div>
           <div><kbd>W</kbd><span>Jump</span></div>
@@ -45,9 +46,9 @@
       </section>
 
       <section id="complete" class="complete-card" aria-live="polite" hidden>
-        <span class="eyebrow">Phase complete</span>
+        <span class="eyebrow">Time trial complete</span>
         <h2>Maze mastered!</h2>
-        <p>You matched the active colors, navigated every gravity passage, and reached the portal.</p>
+        <p>You reached the portal before time ran out.</p>
         <button id="restartButton" type="button">Play again</button>
       </section>
     </main>

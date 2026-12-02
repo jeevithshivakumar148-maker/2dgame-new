@@ -2,6 +2,9 @@ const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 const intro = document.getElementById("intro");
 const complete = document.getElementById("complete");
+const completionEyebrow = complete.querySelector(".eyebrow");
+const completionTitle = complete.querySelector("h2");
+const completionMessage = complete.querySelector("p");
 const startButton = document.getElementById("startButton");
 const restartButton = document.getElementById("restartButton");
 const objectiveText = document.getElementById("objectiveText");
@@ -13,6 +16,9 @@ const activeColorText = document.getElementById("activeColorText");
 const matchText = document.getElementById("matchText");
 const orbStatus = document.getElementById("orbStatus");
 const platformStatus = document.getElementById("platformStatus");
+const timerStatus = document.getElementById("timerStatus");
+
+const levelDuration = 60;
 
 const world = {
   width: 960,
@@ -120,13 +126,14 @@ const keys = new Set();
 let orbs = [];
 let levelTime = 0;
 let activeColor = "cyan";
+let timeRemaining = levelDuration;
 let started = false;
 let finished = false;
 let hasVisitedCeiling = false;
 let hasReturnedToFloor = false;
 let lastTime = performance.now();
 
-function resetPlayer() {
+function resetPlayer(resetTimer = true) {
   player.x = 110;
   player.y = world.floorY - player.height;
   player.vx = 0;
@@ -141,6 +148,7 @@ function resetPlayer() {
   activeColor = getActiveColor(player.x + player.width / 2);
   hasVisitedCeiling = false;
   hasReturnedToFloor = false;
+  if (resetTimer) timeRemaining = levelDuration;
   updateHud();
 }
 
@@ -217,6 +225,8 @@ function updateHud() {
   platformStatus.textContent = activePlatform?.temporary && activePlatform.activated
     ? `${activePlatform.id === "bridge" ? "Bridge" : "Lift"} vanishes in ${activePlatform.timeLeft.toFixed(1)}s`
     : "Platforms vanish after boarding";
+  timerStatus.textContent = `Time: ${Math.ceil(timeRemaining)}s`;
+  timerStatus.classList.toggle("urgent", timeRemaining <= 10);
 
   if (!matches) {
     objectiveText.textContent = `Collect the ${colorPalette[activeColor].label} orb to switch gravity`;
@@ -230,6 +240,19 @@ function updateHud() {
   } else {
     objectiveText.textContent = "Reach the portal";
   }
+}
+
+function finishGame(won) {
+  finished = true;
+  keys.clear();
+  complete.hidden = false;
+  completionEyebrow.textContent = won ? "Time trial complete" : "Time expired";
+  completionTitle.textContent = won ? "Maze mastered!" : "Out of time!";
+  completionMessage.textContent = won
+    ? `You reached the portal with ${Math.ceil(timeRemaining)} seconds remaining.`
+    : "The countdown reached zero. Restart and find a faster route through the maze.";
+  updateHud();
+  objectiveText.textContent = won ? "Portal reached" : "Time expired";
 }
 
 function getActiveColor(x) {
@@ -417,6 +440,12 @@ function collectOrbs() {
 function update(dt) {
   if (!started || finished) return;
 
+  timeRemaining = Math.max(0, timeRemaining - dt);
+  if (timeRemaining === 0) {
+    finishGame(false);
+    return;
+  }
+
   const carriedPlatformId = player.platformId;
   updateMovingPlatforms(dt);
   if (carriedPlatformId) {
@@ -460,7 +489,7 @@ function update(dt) {
   resolveSurfaces(previousY, supportedPlatformId, playerCenterX);
 
   if (player.y < -player.height || player.y > world.height + player.height) {
-    resetPlayer();
+    resetPlayer(false);
   }
 
   collectOrbs();
@@ -474,9 +503,7 @@ function update(dt) {
     playerBottom > portal.y &&
     player.y < portal.y + portal.height
   ) {
-    finished = true;
-    complete.hidden = false;
-    objectiveText.textContent = "Portal reached";
+    finishGame(true);
   }
 
   updateHud();
