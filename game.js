@@ -18,16 +18,17 @@ const orbStatus = document.getElementById("orbStatus");
 const platformStatus = document.getElementById("platformStatus");
 const timerStatus = document.getElementById("timerStatus");
 const rotationStatus = document.getElementById("rotationStatus");
+const colorShiftStatus = document.getElementById("colorShiftStatus");
 
 const levelDuration = 60;
+const colorShiftInterval = 8;
+const activeColorOrder = ["cyan", "amber", "violet"];
 
 const world = {
   width: 960,
   height: 540,
   floorY: 430,
   ceilingY: 68,
-  firstColorChangeX: 300,
-  secondColorChangeX: 560,
 };
 
 const colorPalette = {
@@ -155,6 +156,7 @@ const keys = new Set();
 let orbs = [];
 let levelTime = 0;
 let activeColor = "cyan";
+let colorShiftTime = 0;
 let timeRemaining = levelDuration;
 let started = false;
 let finished = false;
@@ -163,6 +165,10 @@ let hasReturnedToFloor = false;
 let lastTime = performance.now();
 
 function resetPlayer(resetTimer = true) {
+  if (resetTimer) {
+    timeRemaining = levelDuration;
+    colorShiftTime = 0;
+  }
   player.x = 110;
   player.y = world.floorY - player.height;
   player.vx = 0;
@@ -175,10 +181,9 @@ function resetPlayer(resetTimer = true) {
   player.platformOffset = null;
   resetMovingPlatforms();
   orbs = orbSpawns.map((orb) => ({ ...orb, collected: false }));
-  activeColor = getActiveColor(player.x + player.width / 2);
+  activeColor = getActiveColor();
   hasVisitedCeiling = false;
   hasReturnedToFloor = false;
-  if (resetTimer) timeRemaining = levelDuration;
   updateHud();
 }
 
@@ -215,7 +220,7 @@ restartButton.addEventListener("click", () => {
 });
 
 window.addEventListener("keydown", (event) => {
-  if (["ArrowLeft", "ArrowRight", "ArrowUp", "KeyA", "KeyD", "KeyW", "KeyG", "Space"].includes(event.code)) {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "KeyA", "KeyC", "KeyD", "KeyG", "KeyW", "Space"].includes(event.code)) {
     event.preventDefault();
   }
   if (!started && (event.code === "Enter" || event.code === "Space")) {
@@ -225,6 +230,8 @@ window.addEventListener("keydown", (event) => {
   updateActiveColor();
   if (event.code === "KeyG") {
     switchGravity();
+  } else if (event.code === "KeyC") {
+    cyclePlayerColor();
   }
   keys.add(event.code);
 });
@@ -264,6 +271,9 @@ function updateHud() {
     .join(" / ")}`;
   timerStatus.textContent = `Time: ${Math.ceil(timeRemaining)}s`;
   timerStatus.classList.toggle("urgent", timeRemaining <= 10);
+  const shiftTimeRemaining = colorShiftInterval - (colorShiftTime % colorShiftInterval);
+  colorShiftStatus.textContent = `Color shifts in: ${shiftTimeRemaining.toFixed(1)}s`;
+  colorShiftStatus.classList.toggle("urgent", shiftTimeRemaining <= 2);
 
   if (!matches) {
     objectiveText.textContent = `Collect the ${colorPalette[activeColor].label} orb to switch gravity`;
@@ -284,26 +294,31 @@ function finishGame(won) {
   keys.clear();
   complete.hidden = false;
   completionEyebrow.textContent = won ? "Time trial complete" : "Time expired";
-  completionTitle.textContent = won ? "Rotation mastered!" : "Out of time!";
+  completionTitle.textContent = won ? "Color shift mastered!" : "Out of time!";
   completionMessage.textContent = won
-    ? `You reached the portal with ${Math.ceil(timeRemaining)} seconds remaining.`
+    ? `You adapted to the changing colors and reached the portal with ${Math.ceil(timeRemaining)} seconds remaining.`
     : "The countdown reached zero. Restart and find a faster route through the maze.";
   updateHud();
   objectiveText.textContent = won ? "Portal reached" : "Time expired";
 }
 
-function getActiveColor(x) {
-  if (x < world.firstColorChangeX) return "cyan";
-  if (x < world.secondColorChangeX) return "amber";
-  return "violet";
+function getActiveColor() {
+  const colorIndex = Math.floor(colorShiftTime / colorShiftInterval) % activeColorOrder.length;
+  return activeColorOrder[colorIndex];
 }
 
 function updateActiveColor() {
-  const nextColor = getActiveColor(player.x + player.width / 2);
+  const nextColor = getActiveColor();
   if (nextColor !== activeColor) {
     activeColor = nextColor;
     updateHud();
   }
+}
+
+function cyclePlayerColor() {
+  const currentIndex = activeColorOrder.indexOf(player.color);
+  player.color = activeColorOrder[(currentIndex + 1) % activeColorOrder.length];
+  updateHud();
 }
 
 function switchGravity() {
@@ -564,6 +579,8 @@ function update(dt) {
     finishGame(false);
     return;
   }
+  colorShiftTime += dt;
+  updateActiveColor();
 
   const carriedPlatformId = player.platformId;
   updateMovingPlatforms(dt);
@@ -774,30 +791,10 @@ function drawOrbs(time) {
 }
 
 function drawColorZones() {
-  const zones = [
-    { start: 0, end: world.firstColorChangeX, color: "rgba(117, 217, 197, 0.035)" },
-    { start: world.firstColorChangeX, end: world.secondColorChangeX, color: "rgba(240, 185, 104, 0.055)" },
-    { start: world.secondColorChangeX, end: world.width, color: "rgba(184, 156, 255, 0.055)" },
-  ];
-
-  for (const zone of zones) {
-    ctx.fillStyle = zone.color;
-    ctx.fillRect(zone.start, world.ceilingY, zone.end - zone.start, world.floorY - world.ceilingY);
-  }
-
   ctx.save();
-  ctx.setLineDash([6, 12]);
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "rgba(240, 185, 104, 0.42)";
-  ctx.beginPath();
-  ctx.moveTo(world.firstColorChangeX, world.ceilingY + 10);
-  ctx.lineTo(world.firstColorChangeX, world.floorY - 8);
-  ctx.stroke();
-  ctx.strokeStyle = "rgba(184, 156, 255, 0.48)";
-  ctx.beginPath();
-  ctx.moveTo(world.secondColorChangeX, world.ceilingY + 10);
-  ctx.lineTo(world.secondColorChangeX, world.floorY - 8);
-  ctx.stroke();
+  ctx.globalAlpha = 0.045;
+  ctx.fillStyle = colorPalette[activeColor].hex;
+  ctx.fillRect(0, world.ceilingY, world.width, world.floorY - world.ceilingY);
   ctx.restore();
 }
 
