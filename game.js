@@ -8,6 +8,8 @@ const objectiveText = document.getElementById("objectiveText");
 const gravityStatus = document.getElementById("gravityStatus");
 const playerSwatch = document.getElementById("playerSwatch");
 const playerColorText = document.getElementById("playerColorText");
+const activeSwatch = document.getElementById("activeSwatch");
+const activeColorText = document.getElementById("activeColorText");
 const matchText = document.getElementById("matchText");
 
 const world = {
@@ -17,6 +19,8 @@ const world = {
   ceilingY: 68,
   gapStart: 390,
   gapEnd: 590,
+  firstColorChangeX: 300,
+  secondColorChangeX: 520,
 };
 
 const player = {
@@ -42,7 +46,7 @@ const portal = {
 };
 
 const keys = new Set();
-const activeColor = "cyan";
+let activeColor = "cyan";
 let started = false;
 let finished = false;
 let hasVisitedCeiling = false;
@@ -58,6 +62,7 @@ function resetPlayer() {
   player.facing = 1;
   player.gravity = 1;
   player.color = "cyan";
+  activeColor = getActiveColor(player.x + player.width / 2);
   hasVisitedCeiling = false;
   hasReturnedToFloor = false;
   updateHud();
@@ -89,6 +94,7 @@ window.addEventListener("keydown", (event) => {
     startGame();
   }
   if (event.repeat || !started || finished) return;
+  updateActiveColor();
   if (event.code === "KeyC") {
     player.color = player.color === "cyan" ? "amber" : "cyan";
     updateHud();
@@ -114,6 +120,8 @@ function updateHud() {
   const matches = player.color === activeColor;
   playerSwatch.className = `color-swatch ${player.color}`;
   playerColorText.textContent = player.color === "cyan" ? "Cyan" : "Amber";
+  activeSwatch.className = `color-swatch ${activeColor}`;
+  activeColorText.textContent = activeColor === "cyan" ? "Cyan" : "Amber";
   matchText.textContent = matches ? "Colors match" : "Colors don't match";
   matchText.classList.toggle("mismatch", !matches);
   gravityStatus.textContent = `Gravity: ${player.gravity < 0 ? "Ceiling" : "Floor"} (G)`;
@@ -126,6 +134,19 @@ function updateHud() {
     objectiveText.textContent = "Return to the floor";
   } else {
     objectiveText.textContent = "Cross the gap using the ceiling";
+  }
+}
+
+function getActiveColor(x) {
+  if (x < world.firstColorChangeX || x >= world.secondColorChangeX) return "cyan";
+  return "amber";
+}
+
+function updateActiveColor() {
+  const nextColor = getActiveColor(player.x + player.width / 2);
+  if (nextColor !== activeColor) {
+    activeColor = nextColor;
+    updateHud();
   }
 }
 
@@ -161,6 +182,7 @@ function update(dt) {
 
   player.x = Math.max(24, Math.min(world.width - player.width - 24, player.x));
 
+  updateActiveColor();
   const playerCenterX = player.x + player.width / 2;
   const onFloor = playerCenterX < world.gapStart || playerCenterX > world.gapEnd;
   player.grounded = false;
@@ -238,6 +260,7 @@ function drawBackground(time) {
 
   ctx.fillStyle = "#132b42";
   ctx.fillRect(0, 0, world.width, world.ceilingY);
+  drawColorZones();
   ctx.fillStyle = "#547a8d";
   ctx.fillRect(0, world.ceilingY, world.width, 5);
   ctx.fillStyle = "rgba(117, 217, 197, 0.12)";
@@ -254,6 +277,34 @@ function drawBackground(time) {
   drawPit();
   drawPortal(time);
   drawPlayer(time);
+}
+
+function drawColorZones() {
+  const zones = [
+    { start: 0, end: world.firstColorChangeX, color: "rgba(117, 217, 197, 0.035)" },
+    { start: world.firstColorChangeX, end: world.secondColorChangeX, color: "rgba(240, 185, 104, 0.055)" },
+    { start: world.secondColorChangeX, end: world.width, color: "rgba(117, 217, 197, 0.035)" },
+  ];
+
+  for (const zone of zones) {
+    ctx.fillStyle = zone.color;
+    ctx.fillRect(zone.start, world.ceilingY, zone.end - zone.start, world.floorY - world.ceilingY);
+  }
+
+  ctx.save();
+  ctx.setLineDash([6, 12]);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(240, 185, 104, 0.42)";
+  ctx.beginPath();
+  ctx.moveTo(world.firstColorChangeX, world.ceilingY + 10);
+  ctx.lineTo(world.firstColorChangeX, world.floorY - 8);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(117, 217, 197, 0.42)";
+  ctx.beginPath();
+  ctx.moveTo(world.secondColorChangeX, world.ceilingY + 10);
+  ctx.lineTo(world.secondColorChangeX, world.floorY - 8);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawPit() {

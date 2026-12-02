@@ -3,17 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Gravity Introduction</title>
+    <title>Color Match</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <main class="game-shell">
-      <canvas id="game" width="960" height="540" aria-label="Phase 2 gravity platform game"></canvas>
+      <canvas id="game" width="960" height="540" aria-label="Phase 3 color match platform game"></canvas>
 
       <section class="hud" aria-label="Game information">
         <div>
-          <span class="eyebrow">Phase 2</span>
-          <h1>Gravity Introduction</h1>
+          <span class="eyebrow">Phase 3</span>
+          <h1>Color Match</h1>
         </div>
         <div class="hud-status">
           <div class="objective">
@@ -23,16 +23,16 @@
           <div class="gravity-status" id="gravityStatus">Gravity: Floor</div>
           <div class="color-status" aria-live="polite">
             <span>Player <i id="playerSwatch" class="color-swatch cyan"></i><b id="playerColorText">Cyan</b></span>
-            <span>Active <i class="color-swatch cyan"></i><b>Cyan</b></span>
+            <span>Active <i id="activeSwatch" class="color-swatch cyan"></i><b id="activeColorText">Cyan</b></span>
             <span id="matchText">Colors match</span>
           </div>
         </div>
       </section>
 
       <section id="intro" class="intro-card" role="dialog" aria-modal="true">
-        <span class="eyebrow">Phase 2 · Training Ground</span>
-        <h2>Take control of gravity</h2>
-        <p>Match the active color, then flip between floor and ceiling to cross the gap and reach the portal.</p>
+        <span class="eyebrow">Phase 3 · Training Ground</span>
+        <h2>Match the active color</h2>
+        <p>Active colors change as you move through each zone. Match your character to the color shown in the HUD before flipping gravity.</p>
         <div class="controls">
           <div><kbd>A</kbd><kbd>D</kbd><span>Move</span></div>
           <div><kbd>W</kbd><span>Jump</span></div>
