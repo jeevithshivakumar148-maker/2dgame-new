@@ -3,17 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Color Collection</title>
+    <title>Moving Platforms</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <main class="game-shell">
-      <canvas id="game" width="960" height="540" aria-label="Phase 4 color collection platform game"></canvas>
+      <canvas id="game" width="960" height="540" aria-label="Phase 5 moving platform game"></canvas>
 
       <section class="hud" aria-label="Game information">
         <div>
-          <span class="eyebrow">Phase 4</span>
-          <h1>Color Collection</h1>
+          <span class="eyebrow">Phase 5</span>
+          <h1>Moving Platforms</h1>
         </div>
         <div class="hud-status">
           <div class="objective">
@@ -31,9 +31,9 @@
       </section>
 
       <section id="intro" class="intro-card" role="dialog" aria-modal="true">
-        <span class="eyebrow">Phase 4 · Training Ground</span>
-        <h2>Collect the right color</h2>
-        <p>Collect color orbs to change your character. Match the active color shown in the HUD before flipping gravity.</p>
+        <span class="eyebrow">Phase 5 · Training Ground</span>
+        <h2>Ride the moving platforms</h2>
+        <p>Collect the right color orb, match the active color, and time your gravity switches to board the moving bridge and lift.</p>
         <div class="controls">
           <div><kbd>A</kbd><kbd>D</kbd><span>Move</span></div>
           <div><kbd>W</kbd><span>Jump</span></div>
@@ -45,8 +45,8 @@
 
       <section id="complete" class="complete-card" aria-live="polite" hidden>
         <span class="eyebrow">Phase complete</span>
-        <h2>Color collection mastered!</h2>
-        <p>You collected the right colors, crossed the gap, and reached the portal.</p>
+        <h2>Platforms mastered!</h2>
+        <p>You crossed the moving bridge, rode the lift, and reached the portal.</p>
         <button id="restartButton" type="button">Play again</button>
       </section>
     </main>

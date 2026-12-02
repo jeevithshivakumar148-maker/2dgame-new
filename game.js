@@ -20,6 +20,10 @@ const world = {
   ceilingY: 68,
   gapStart: 390,
   gapEnd: 650,
+  exitGapStart: 730,
+  exitLedgeStart: 820,
+  exitLedgeY: 270,
+  bridgeY: 218,
   firstColorChangeX: 300,
   secondColorChangeX: 560,
 };
@@ -37,22 +41,61 @@ const player = {
   facing: 1,
   gravity: 1,
   color: "cyan",
+  platformId: null,
 };
+
+const floorSurfaces = [
+  { x: 0, y: world.floorY, width: world.gapStart },
+  { x: world.gapEnd, y: world.floorY, width: world.exitGapStart - world.gapEnd },
+  { x: world.exitLedgeStart, y: world.exitLedgeY, width: world.width - world.exitLedgeStart },
+];
+
+const ceilingSurfaces = [{ x: 0, y: world.ceilingY, width: world.gapStart }];
+
+const movingPlatforms = [
+  {
+    id: "bridge",
+    axis: "horizontal",
+    x: world.gapStart,
+    y: world.bridgeY,
+    previousX: world.gapStart,
+    previousY: world.bridgeY,
+    width: 130,
+    height: 16,
+    minX: world.gapStart,
+    maxX: 650,
+    period: 8,
+  },
+  {
+    id: "lift",
+    axis: "vertical",
+    x: 710,
+    y: 380,
+    previousX: 710,
+    previousY: 380,
+    width: 110,
+    height: 16,
+    minY: 250,
+    maxY: 380,
+    period: 4.5,
+  },
+];
 
 const portal = {
   x: 835,
-  y: 318,
+  y: 158,
   width: 64,
   height: 112,
 };
 
 const orbSpawns = [
   { x: 340, y: world.floorY - player.height / 2, radius: 14, color: "amber" },
-  { x: 610, y: world.ceilingY + player.height / 2, radius: 14, color: "cyan" },
+  { x: 610, y: world.bridgeY + movingPlatforms[0].height + player.height / 2, radius: 14, color: "cyan" },
 ];
 
 const keys = new Set();
 let orbs = [];
+let levelTime = 0;
 let activeColor = "cyan";
 let started = false;
 let finished = false;
@@ -69,11 +112,21 @@ function resetPlayer() {
   player.facing = 1;
   player.gravity = 1;
   player.color = "cyan";
+  player.platformId = null;
+  resetMovingPlatforms();
   orbs = orbSpawns.map((orb) => ({ ...orb, collected: false }));
   activeColor = getActiveColor(player.x + player.width / 2);
   hasVisitedCeiling = false;
   hasReturnedToFloor = false;
   updateHud();
+}
+
+function resetMovingPlatforms() {
+  levelTime = 0;
+  for (const platform of movingPlatforms) {
+    platform.x = platform.previousX = platform.axis === "horizontal" ? platform.minX : platform.x;
+    platform.y = platform.previousY = platform.axis === "vertical" ? platform.maxY : platform.y;
+  }
 }
 
 resetPlayer();
@@ -117,6 +170,7 @@ function jump() {
   if (player.grounded) {
     player.vy = -player.gravity * player.jumpSpeed;
     player.grounded = false;
+    player.platformId = null;
   }
 }
 
@@ -140,14 +194,18 @@ function updateHud() {
     } else {
       objectiveText.textContent = "Continue into the Amber zone";
     }
-  } else if (hasReturnedToFloor) {
+  } else if (hasReturnedToFloor && player.x + player.width / 2 >= world.exitLedgeStart) {
     objectiveText.textContent = "Reach the portal";
+  } else if (hasReturnedToFloor && player.platformId === "lift") {
+    objectiveText.textContent = "Ride the lift to the exit ledge";
+  } else if (hasReturnedToFloor) {
+    objectiveText.textContent = "Time your jump onto the moving lift";
   } else if (hasVisitedCeiling) {
-    objectiveText.textContent = "Cross the ceiling, then return to the floor";
+    objectiveText.textContent = "Ride the bridge, then return to the floor";
   } else if (orbs.some((orb) => !orb.collected && orb.color === "amber")) {
     objectiveText.textContent = "Collect the Amber orb, then cross the gap";
   } else {
-    objectiveText.textContent = "Cross the gap using the ceiling";
+    objectiveText.textContent = "Board the moving bridge to cross the gap";
   }
 }
 
@@ -168,7 +226,82 @@ function switchGravity() {
   if (player.color !== activeColor) return;
   player.gravity *= -1;
   player.grounded = false;
+  player.platformId = null;
   updateHud();
+}
+
+function updateMovingPlatforms(dt) {
+  levelTime += dt;
+  for (const platform of movingPlatforms) {
+    platform.previousX = platform.x;
+    platform.previousY = platform.y;
+    const progress = (1 - Math.cos((2 * Math.PI * levelTime) / platform.period)) / 2;
+    if (platform.axis === "horizontal") {
+      platform.x = platform.minX + (platform.maxX - platform.minX) * progress;
+    } else {
+      platform.y = platform.minY + (platform.maxY - platform.minY) * (1 - progress);
+    }
+  }
+}
+
+function resolveSurfaces(previousY, supportedPlatformId, playerCenterX) {
+  const previousBottom = previousY + player.height;
+  const playerBottom = player.y + player.height;
+
+  if (player.gravity > 0 && player.vy >= 0) {
+    for (const surface of floorSurfaces) {
+      const onSurface = playerCenterX >= surface.x && playerCenterX <= surface.x + surface.width;
+      if (onSurface && previousBottom <= surface.y && playerBottom >= surface.y) {
+        player.y = surface.y - player.height;
+        player.vy = 0;
+        player.grounded = true;
+        if (hasVisitedCeiling && surface.y === world.floorY) {
+          hasReturnedToFloor = true;
+        }
+        return;
+      }
+    }
+
+    for (const platform of movingPlatforms) {
+      const overlapsX = player.x + player.width > platform.x && player.x < platform.x + platform.width;
+      const wasRiding = supportedPlatformId === platform.id;
+      const crossedTop = previousBottom <= platform.previousY && playerBottom >= platform.y;
+      if (!overlapsX || (!wasRiding && !crossedTop)) continue;
+
+      player.y = platform.y - player.height;
+      player.vy = 0;
+      player.grounded = true;
+      player.platformId = platform.id;
+      return;
+    }
+  } else if (player.gravity < 0 && player.vy <= 0) {
+    for (const surface of ceilingSurfaces) {
+      const onSurface = playerCenterX >= surface.x && playerCenterX <= surface.x + surface.width;
+      if (onSurface && previousY >= surface.y && player.y <= surface.y) {
+        player.y = surface.y;
+        player.vy = 0;
+        player.grounded = true;
+        hasVisitedCeiling = true;
+        return;
+      }
+    }
+
+    for (const platform of movingPlatforms) {
+      const overlapsX = player.x + player.width > platform.x && player.x < platform.x + platform.width;
+      const wasRiding = supportedPlatformId === platform.id;
+      const crossedUnderside =
+        previousY >= platform.previousY + platform.height &&
+        player.y <= platform.y + platform.height;
+      if (!overlapsX || (!wasRiding && !crossedUnderside)) continue;
+
+      player.y = platform.y + platform.height;
+      player.vy = 0;
+      player.grounded = true;
+      player.platformId = platform.id;
+      hasVisitedCeiling = true;
+      return;
+    }
+  }
 }
 
 function collectOrbs() {
@@ -190,6 +323,17 @@ function collectOrbs() {
 function update(dt) {
   if (!started || finished) return;
 
+  const carriedPlatformId = player.platformId;
+  updateMovingPlatforms(dt);
+  if (carriedPlatformId) {
+    const platform = movingPlatforms.find((item) => item.id === carriedPlatformId);
+    if (platform) {
+      player.x += platform.x - platform.previousX;
+      player.y += platform.y - platform.previousY;
+    }
+  }
+  const previousY = player.y;
+
   const left = keys.has("KeyA") || keys.has("ArrowLeft");
   const right = keys.has("KeyD") || keys.has("ArrowRight");
   const jumpPressed = keys.has("KeyW") || keys.has("ArrowUp") || keys.has("Space");
@@ -205,6 +349,7 @@ function update(dt) {
   }
 
   if (jumpPressed) jump();
+  const supportedPlatformId = player.platformId;
 
   player.vy += player.gravity * 1500 * dt;
   player.x += player.vx * dt;
@@ -214,21 +359,11 @@ function update(dt) {
 
   updateActiveColor();
   const playerCenterX = player.x + player.width / 2;
-  const onFloor = playerCenterX < world.gapStart || playerCenterX > world.gapEnd;
   player.grounded = false;
-  if (player.gravity > 0 && onFloor && player.y + player.height >= world.floorY && player.vy >= 0) {
-    player.y = world.floorY - player.height;
-    player.vy = 0;
-    player.grounded = true;
-    if (hasVisitedCeiling) hasReturnedToFloor = true;
-  } else if (player.gravity < 0 && player.y <= world.ceilingY && player.vy <= 0) {
-    player.y = world.ceilingY;
-    player.vy = 0;
-    player.grounded = true;
-    hasVisitedCeiling = true;
-  }
+  player.platformId = null;
+  resolveSurfaces(previousY, supportedPlatformId, playerCenterX);
 
-  if (player.y > world.height + player.height) {
+  if (player.y < -player.height || player.y > world.height + player.height) {
     resetPlayer();
   }
 
@@ -282,30 +417,32 @@ function drawBackground(time) {
   ctx.globalAlpha = 1;
 
   ctx.fillStyle = "#112638";
-  ctx.fillRect(0, world.floorY, world.gapStart, world.height - world.floorY);
-  ctx.fillRect(world.gapEnd, world.floorY, world.width - world.gapEnd, world.height - world.floorY);
-
-  ctx.fillStyle = "#31596a";
-  ctx.fillRect(0, world.floorY, world.gapStart, 5);
-  ctx.fillRect(world.gapEnd, world.floorY, world.width - world.gapEnd, 5);
+  for (const surface of floorSurfaces) {
+    ctx.fillRect(surface.x, surface.y, surface.width, world.height - surface.y);
+    ctx.fillStyle = "#31596a";
+    ctx.fillRect(surface.x, surface.y, surface.width, 5);
+    ctx.fillStyle = "#112638";
+  }
 
   ctx.fillStyle = "#132b42";
-  ctx.fillRect(0, 0, world.width, world.ceilingY);
+  ctx.fillRect(0, 0, world.gapStart, world.ceilingY);
   drawColorZones();
   ctx.fillStyle = "#547a8d";
-  ctx.fillRect(0, world.ceilingY, world.width, 5);
-  ctx.fillStyle = "rgba(117, 217, 197, 0.12)";
-  ctx.fillRect(world.gapStart, world.ceilingY + 5, world.gapEnd - world.gapStart, 5);
+  ctx.fillRect(0, world.ceilingY, world.gapStart, 5);
 
   ctx.fillStyle = "rgba(255,255,255,0.025)";
   for (let x = 35; x < world.width; x += 70) {
-    if (x < world.gapStart || x > world.gapEnd) {
-      ctx.fillRect(x, world.floorY + 5, 1, world.height - world.floorY);
+    for (const surface of floorSurfaces) {
+      if (x >= surface.x && x < surface.x + surface.width) {
+        ctx.fillRect(x, surface.y + 5, 1, world.height - surface.y);
+      }
     }
-    ctx.fillRect(x, 0, 1, world.ceilingY);
+    if (x < world.gapStart) ctx.fillRect(x, 0, 1, world.ceilingY);
   }
 
-  drawPit();
+  drawPit(world.gapStart, world.gapEnd);
+  drawPit(world.exitGapStart, world.exitLedgeStart);
+  drawMovingPlatforms();
   drawPortal(time);
   drawOrbs(time);
   drawPlayer(time);
@@ -361,21 +498,42 @@ function drawColorZones() {
   ctx.restore();
 }
 
-function drawPit() {
+function drawPit(start, end) {
   const gradient = ctx.createLinearGradient(0, world.floorY, 0, world.height);
   gradient.addColorStop(0, "rgba(5, 12, 23, 0.18)");
   gradient.addColorStop(1, "rgba(5, 12, 23, 0.82)");
   ctx.fillStyle = gradient;
-  ctx.fillRect(world.gapStart, world.floorY, world.gapEnd - world.gapStart, world.height - world.floorY);
+  ctx.fillRect(start, world.floorY, end - start, world.height - world.floorY);
   ctx.strokeStyle = "rgba(117, 217, 197, 0.38)";
   ctx.setLineDash([5, 8]);
   ctx.beginPath();
-  ctx.moveTo(world.gapStart, world.floorY + 18);
-  ctx.lineTo(world.gapStart, world.height);
-  ctx.moveTo(world.gapEnd, world.floorY + 18);
-  ctx.lineTo(world.gapEnd, world.height);
+  ctx.moveTo(start, world.floorY + 18);
+  ctx.lineTo(start, world.height);
+  ctx.moveTo(end, world.floorY + 18);
+  ctx.lineTo(end, world.height);
   ctx.stroke();
   ctx.setLineDash([]);
+}
+
+function drawMovingPlatforms() {
+  for (const platform of movingPlatforms) {
+    const color = platform.id === "bridge" ? "#75d9c5" : "#f0b968";
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = "#18364a";
+    roundedRect(platform.x, platform.y, platform.width, platform.height, 6);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    roundedRect(platform.x, platform.y, platform.width, platform.height, 6);
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.72;
+    ctx.fillRect(platform.x + 10, platform.y + 5, platform.width - 20, 2);
+    ctx.restore();
+  }
 }
 
 function drawPortal(time) {
