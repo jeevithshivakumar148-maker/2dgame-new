@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>First Steps</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="game-shell">
+      <canvas id="game" width="960" height="540" aria-label="Phase 1 platform game"></canvas>
+
+      <section class="hud" aria-label="Game information">
+        <div>
+          <span class="eyebrow">Phase 1</span>
+          <h1>First Steps</h1>
+        </div>
+        <div class="objective">
+          <span class="objective-dot"></span>
+          <span id="objectiveText">Reach the portal</span>
+        </div>
+      </section>
+
+      <section id="intro" class="intro-card" role="dialog" aria-modal="true">
+        <span class="eyebrow">Training Ground</span>
+        <h2>Learn the basics</h2>
+        <p>Move left and right. Jump over nothing — just enjoy the freedom.</p>
+        <div class="controls">
+          <div><kbd>A</kbd><kbd>D</kbd><span>Move</span></div>
+          <div><kbd>W</kbd><span>Jump</span></div>
+        </div>
+        <button id="startButton" type="button">Start</button>
+      </section>
+
+      <section id="complete" class="complete-card" aria-live="polite" hidden>
+        <span class="eyebrow">Phase complete</span>
+        <h2>You made it!</h2>
+        <p>The portal is ready for your next challenge.</p>
+        <button id="restartButton" type="button">Play again</button>
+      </section>
+    </main>
+    <script src="game.js"></script>
+  </body>
+</html>
